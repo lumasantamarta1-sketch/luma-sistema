@@ -1,0 +1,20 @@
+{
+  "lineas": [],
+  "musica": {"estilo": "nochebuena", "volumen": 0.75, "bajar_con_voz": 0},
+  "efectos": [
+    {"t": 0.0, "tipo": "cascabeles", "volumen": 0.5},
+    {"t": 0.3, "tipo": "campana", "volumen": 0.35},
+    {"t": 1.6, "tipo": "fuegos", "volumen": 0.4},
+    {"t": 3.0, "tipo": "fuegos", "volumen": 0.3},
+    {"t": 4.3, "tipo": "brillo", "volumen": 0.35},
+    {"t": 6.4, "tipo": "brindis", "volumen": 0.5},
+    {"t": 7.0, "tipo": "aplausos", "volumen": 0.35},
+    {"t": 10.6, "tipo": "brillo", "volumen": 0.3},
+    {"t": 11.2, "tipo": "brindis", "volumen": 0.45},
+    {"t": 14.3, "tipo": "cascabeles", "volumen": 0.4},
+    {"t": 15.0, "tipo": "tada", "volumen": 0.5},
+    {"t": 16.9, "tipo": "ding", "volumen": 0.4},
+    {"t": 17.3, "tipo": "fuegos", "volumen": 0.35},
+    {"t": 17.6, "tipo": "aplausos", "volumen": 0.35}
+  ]
+}

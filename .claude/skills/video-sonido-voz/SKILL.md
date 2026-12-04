@@ -54,11 +54,17 @@ opción gratuita es que grabe su propia voz: ver «Audio propio» abajo.
 - Escribe los números y fechas **en letras** («cinco y seis de diciembre»); las
   voces leen mejor así.
 - `musica.estilo`: `alegre` (112 bpm), `feria` (124 bpm, festivo), `navidad`
-  (campanas y cascabeles), `emotivo` (lento, piano y colchón, sin batería).
+  (campanas y cascabeles, tranquila), `nochebuena` (fiesta decembrina de 132 bpm:
+  marimba, bajo de cumbia, guacharaca, cascabeles y palmas; la familia celebrando),
+  `emotivo` (lento, piano y colchón, sin batería).
   O `{"archivo": "cancion.mp3", "volumen": 0.4}` para usar un audio que suba el usuario.
   La música baja sola mientras habla la voz (`bajar_con_voz`, 0–1).
 - `efectos.tipo`: `pop`, `whoosh` (transiciones), `campana`, `ding`, `tada`
-  (aparición del título o cierre), `brillo`.
+  (aparición del título o cierre), `brillo`, `brindis` (copas), `aplausos`,
+  `fuegos` (pólvora), `cascabeles`.
+- Si el usuario no quiere voz, deja `"lineas": []`, sube la música (0.75) y usa
+  `"bajar_con_voz": 0`. A LUMA no le gustaron las voces sintéticas para Navidad:
+  pregunta antes de ponerle voz a un video.
 - Una línea puede llevar su propia `"voz"`, `"velocidad"` o `"tono"`.
 
 ## 3. Cuadrar tiempos y mezclar
