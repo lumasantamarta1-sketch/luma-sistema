@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>LUMA Feria</title>
+<style>
+@font-face{font-family:Fredoka;font-weight:600;src:url(fonts/fredoka-latin-600-normal.woff2)}
+@font-face{font-family:Fredoka;font-weight:700;src:url(fonts/fredoka-latin-700-normal.woff2)}
+@font-face{font-family:Nunito;font-weight:700;src:url(fonts/nunito-latin-700-normal.woff2)}
+@font-face{font-family:Nunito;font-weight:800;src:url(fonts/nunito-latin-800-normal.woff2)}
+html,body{margin:0;padding:0;background:#000}
+#stage{position:relative;width:1080px;height:1920px;overflow:hidden;font-family:Nunito,sans-serif}
+#scene{position:absolute;inset:0}
+.txt{position:absolute;left:80px;right:80px;text-align:center;color:#fff}
+.t1{font-family:Fredoka;font-weight:700;font-size:140px;line-height:1.02;text-shadow:0 8px 30px rgba(0,0,0,.35)}
+.t1m{font-family:Fredoka;font-weight:700;font-size:104px;line-height:1.06}
+.t2{font-family:Nunito;font-weight:800;font-size:56px;line-height:1.2}
+.chip{display:inline-block;padding:22px 56px;border-radius:90px;background:#febd5b;color:#2d0a72;font-family:Fredoka;font-weight:700;font-size:92px;box-shadow:0 14px 34px rgba(0,0,0,.35)}
+#btn{position:absolute;left:50%;top:1330px;padding:30px 70px;border-radius:100px;background:#febd5b;color:#2d0a72;font-family:Fredoka;font-weight:700;font-size:66px;white-space:nowrap;box-shadow:0 18px 40px rgba(0,0,0,.4)}
+#logo{position:absolute;left:50%;bottom:110px;background:#fff;border-radius:40px;padding:18px 46px;transform:translateX(-50%)}
+#logo img{width:360px;display:block}
+.info{display:flex;align-items:center;justify-content:center;gap:22px}
+</style>
+</head>
+<body>
+<div id="stage">
+  <svg id="scene" width="1080" height="1920" viewBox="0 0 1080 1920"></svg>
+  <div class="txt t1" id="a1" style="top:560px">¡Ven a<br>la feria!</div>
+  <div class="txt" id="a1b" style="top:930px"><span class="chip">Manzanares</span></div>
+  <div class="txt t1m" id="b1" style="top:260px;color:#2d0a72;text-shadow:none">LUMA te espera</div>
+  <div class="txt t2" id="b2" style="top:1330px;color:#2d0a72;font-size:72px">5 y 6 de diciembre</div>
+  <div class="txt t1m" id="c1" style="top:150px">Camisas estampadas</div>
+  <div class="txt t2" id="c2" style="top:1600px">para toda la familia</div>
+  <div class="txt t1" id="d1" style="top:220px">¡Te<br>esperamos!</div>
+  <div class="txt t2" id="d2" style="top:590px">
+    <div class="info"><svg width="56" height="72" viewBox="0 0 56 72"><path d="M28 0C12.5 0 0 12.3 0 27.6 0 48.3 28 72 28 72s28-23.7 28-44.4C56 12.3 43.5 0 28 0z" fill="#ff4d81"/><circle cx="28" cy="27" r="11" fill="#fff"/></svg><span>Feria de Manzanares</span></div>
+    <div style="margin-top:18px;color:#febd5b;font-size:64px">5 y 6 de diciembre</div>
+  </div>
+  <div id="btn">¡Llévate la tuya!</div>
+  <div id="logo"><img src="logo-luma.png" alt="LUMA"></div>
+</div>
+<script>
+const C={morado:'#2d0a72',morado7:'#3d1590',amarillo:'#febd5b',turquesa:'#11cfdb',rosa:'#ff4d81',naranja:'#fe701e',verde:'#1f9d55',blanco:'#fff',fondo:'#fbf8ff',noche:'#160738'};
+const cl=(v,a=0,b=1)=>Math.min(b,Math.max(a,v));
+const p=(t,a,b)=>cl((t-a)/(b-a));
+const eo=x=>1-Math.pow(1-x,3);
+const back=x=>{const c=1.7;return 1+(c+1)*Math.pow(x-1,3)+c*Math.pow(x-1,2)};
+const rnd=s=>{const x=Math.sin(s*9301.13)*43758.5453;return x-Math.floor(x)};
+const SHIRT='M70 20 L120 0 Q150 30 180 0 L230 20 L290 80 L250 125 L225 105 L225 300 L75 300 L75 105 L50 125 L10 80 Z';
+function star(x,y,r,f){let s='';for(let k=0;k<10;k++){const a=Math.PI/5*k-Math.PI/2,rr=k%2?r*.45:r;s+=(x+rr*Math.cos(a)).toFixed(1)+','+(y+rr*Math.sin(a)).toFixed(1)+' '}return`<polygon points="${s}" fill="${f}"/>`}
+function print(kind){
+  if(kind==='circulos')return`<circle cx="150" cy="170" r="58" fill="${C.amarillo}"/><circle cx="150" cy="170" r="34" fill="${C.rosa}"/><circle cx="150" cy="170" r="12" fill="#fff"/>`;
+  if(kind==='estrellas')return star(110,140,28,C.amarillo)+star(188,178,36,C.turquesa)+star(128,232,22,C.amarillo)+star(195,255,16,'#fff');
+  if(kind==='ondas')return [0,1,2,3].map(i=>`<path d="M40 ${140+i*40} q22 -18 45 0 t45 0 t45 0 t45 0 t45 0" stroke="${[C.rosa,C.amarillo,C.turquesa,'#fff'][i]}" stroke-width="12" fill="none" stroke-linecap="round"/>`).join('');
+  if(kind==='corazon')return`<path d="M150 240 C75 185 92 115 150 148 C208 115 225 185 150 240Z" fill="${C.rosa}"/>`;
+  return'';
+}
+let uid=0;
+function shirt(color,kind,x,y,size,rot=0){const id='clipS'+(uid++),k=size/300;
+  return`<g transform="translate(${x},${y}) rotate(${rot}) scale(${k}) translate(-150,0)"><defs><clipPath id="${id}"><path d="${SHIRT}"/></clipPath></defs><path d="${SHIRT}" fill="${color}"/><g clip-path="url(#${id})">${print(kind)}</g><path d="M120 0 Q150 30 180 0" stroke="rgba(0,0,0,.2)" stroke-width="6" fill="none"/></g>`}
+function bunting(t,y0,amp,n,alpha=1){
+  const cols=[C.rosa,C.amarillo,C.turquesa,C.naranja,'#fff'];
+  let s=`<path d="M-20 ${y0} Q540 ${y0+amp*2} 1100 ${y0}" stroke="#fff" stroke-width="5" fill="none" opacity="${alpha}"/>`;
+  for(let i=0;i<n;i++){const u=(i+.5)/n,x=-20+u*1120,y=y0+amp*2*2*u*(1-u)+2;const sw=Math.sin(t*3+i)*5;
+    s+=`<g transform="translate(${x},${y}) rotate(${sw})" opacity="${alpha}"><polygon points="-38,0 38,0 0,80" fill="${cols[i%5]}"/></g>`}
+  return s;
+}
+function confetti(t,t0,count,seed){
+  let s='';const cols=[C.amarillo,C.turquesa,C.rosa,C.naranja,'#fff'];
+  for(let i=0;i<count;i++){const k=t-t0;if(k<0)break;
+    const a=rnd(i+seed)*Math.PI*2,v=500+rnd(i+seed+50)*900;
+    const x=540+Math.cos(a)*v*k*Math.exp(-k*.6),y=900+Math.sin(a)*v*k*Math.exp(-k*.6)+160*k*k;
+    if(y>2000)continue;const r=10+rnd(i+seed+9)*14;
+    s+=`<rect x="${x}" y="${y}" width="${r}" height="${r*.6}" fill="${cols[i%5]}" transform="rotate(${k*300+i*40} ${x} ${y})" opacity="${cl(1.6-k*.35)}"/>`}
+  return s;
+}
+function floaters(t,seed,n,alpha){let s='';const cols=[C.amarillo,C.turquesa,C.rosa,C.naranja];
+  for(let i=0;i<n;i++){const x=rnd(i+seed)*1080,y=(rnd(i+seed+3)*2000-t*(40+rnd(i)*60))%2000;const yy=y<-40?y+2000:y;const r=8+rnd(i+seed+7)*14;
+    s+=`<circle cx="${x+Math.sin(t+i)*20}" cy="${yy}" r="${r}" fill="${cols[i%4]}" opacity="${alpha*.55}"/>`}return s}
+function calendar(x,y,num,color,sc){
+  return`<g transform="translate(${x},${y}) scale(${sc})"><rect x="-170" y="-200" width="340" height="400" rx="40" fill="#fff" style="filter:drop-shadow(0 20px 30px rgba(45,10,114,.3))"/>
+   <path d="M-170 -160 a40 40 0 0 1 40 -40 h260 a40 40 0 0 1 40 40 v70 h-340z" fill="${color}"/>
+   <text x="0" y="-115" text-anchor="middle" font-family="Fredoka" font-weight="700" font-size="64" fill="#fff">DIC</text>
+   <text x="0" y="135" text-anchor="middle" font-family="Fredoka" font-weight="700" font-size="230" fill="${C.morado}">${num}</text>
+   <circle cx="-90" cy="-200" r="18" fill="${C.morado}"/><circle cx="90" cy="-200" r="18" fill="${C.morado}"/></g>`}
+function tent(t){
+  let s=`<rect x="140" y="760" width="800" height="760" fill="#fff" opacity=".96"/>`;
+  // striped roof
+  for(let i=0;i<8;i++){const x0=100+i*110;s+=`<path d="M${x0} 760 L${x0+110} 760 L${x0+90+ (i-3.5)*4} 560 L${x0+20+(i-3.5)*4} 560Z" fill="${i%2?'#fff':C.rosa}"/>`}
+  s+=`<polygon points="160,560 920,560 540,420" fill="${C.rosa}"/>`;
+  for(let i=0;i<8;i++){const x0=100+i*110;s+=`<path d="M${x0} 760 q55 70 110 0" fill="${i%2?C.rosa:'#fff'}"/>`}
+  s+=`<rect x="380" y="455" width="320" height="110" rx="26" fill="${C.morado}"/><text x="540" y="536" text-anchor="middle" font-family="Fredoka" font-weight="700" font-size="76" fill="#fff">LUMA</text>`;
+  s+=`<rect x="130" y="760" width="22" height="800" fill="${C.morado7}"/><rect x="928" y="760" width="22" height="800" fill="${C.morado7}"/>`;
+  // clothesline with shirts
+  s+=`<path d="M152 930 Q540 990 928 930" stroke="${C.morado}" stroke-width="6" fill="none"/>`;
+  const sh=[[C.morado,'circulos'],[C.turquesa,'estrellas'],[C.rosa,'ondas'],[C.amarillo,'corazon']];
+  sh.forEach(([c,k],i)=>{const x=250+i*195,u=(x-152)/776,y=930+60*4*u*(1-u)*.5+8;const e=back(p(t,8.3+i*.22,9.1+i*.22));const sw=Math.sin(t*2.4+i)*6;
+    s+=`<g opacity="${cl(e)}" transform="translate(0,${(1-e)*-300})">${shirt(c,k,x,y,180,sw)}<rect x="${x-6}" y="${y-14}" width="12" height="26" rx="4" fill="${C.naranja}"/></g>`});
+  // table
+  s+=`<rect x="110" y="1380" width="860" height="40" rx="12" fill="${C.morado}"/><rect x="150" y="1420" width="780" height="140" fill="${C.morado7}"/>`;
+  [[250,C.turquesa],[420,C.rosa],[600,C.amarillo],[780,C.naranja]].forEach(([x,c],i)=>{s+=`<rect x="${x-70}" y="${1330-i%2*10}" width="140" height="${50+i%2*10}" rx="10" fill="${c}"/>`});
+  return s;
+}
+const el=id=>document.getElementById(id);
+function show(id,o,dy=0,sc=1,center=false){const e=el(id);e.style.opacity=o;e.style.transform=(center?'translateX(-50%) ':'')+`translateY(${dy}px) scale(${sc})`}
+
+window.render=function(t){
+  uid=0;let s='';
+  // Scene A 0-3.6
+  const A=1-p(t,3.3,3.7);
+  if(A>0){s+=`<g opacity="${A}"><defs><radialGradient id="ga" cx=".5" cy=".45" r=".8"><stop offset="0" stop-color="${C.morado7}"/><stop offset="1" stop-color="${C.noche}"/></radialGradient></defs><rect width="1080" height="1920" fill="url(#ga)"/>
+    ${[0,1,2,3,4,5,6,7,8,9,10,11].map(i=>`<polygon points="540,900 ${540+1600*Math.cos(i*Math.PI/6+t*.15)},${900+1600*Math.sin(i*Math.PI/6+t*.15)} ${540+1600*Math.cos(i*Math.PI/6+.18+t*.15)},${900+1600*Math.sin(i*Math.PI/6+.18+t*.15)}" fill="#fff" opacity=".05"/>`).join('')}
+    ${bunting(t,90,70,12)}${bunting(t,250,50,10)}${confetti(t,.35,70,1)}</g>`}
+  // Scene B 3.3-8
+  const B=p(t,3.3,3.7)*(1-p(t,7.6,8.0));
+  if(B>0){const k1=back(p(t,4.0,4.7)),k2=back(p(t,4.5,5.2));
+    s+=`<g opacity="${B}"><rect width="1080" height="1920" fill="${C.fondo}"/>${floaters(t,20,26,1)}${bunting(t,60,40,12)}
+      ${calendar(330,880+Math.sin(t*2)*10,'5',C.rosa,k1)}${calendar(750,880+Math.sin(t*2+1)*10,'6',C.turquesa,k2)}
+      <text x="540" y="915" text-anchor="middle" font-family="Fredoka" font-weight="700" font-size="90" fill="${C.naranja}" opacity="${cl(k2)}">y</text></g>`}
+  // Scene C 7.6-13.2
+  const Cc=p(t,7.6,8.0)*(1-p(t,12.8,13.2));
+  if(Cc>0){s+=`<g opacity="${Cc}"><defs><linearGradient id="gc" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${C.turquesa}"/><stop offset="1" stop-color="#0a8f9a"/></linearGradient></defs><rect width="1080" height="1920" fill="url(#gc)"/>
+     ${floaters(t,40,18,.8)}<rect y="1560" width="1080" height="360" fill="#0b6f78"/>${tent(t)}</g>`}
+  // Scene D 12.8-18.5
+  const D=p(t,12.8,13.2);
+  if(D>0){s+=`<g opacity="${D}"><defs><radialGradient id="gd" cx=".5" cy=".4" r=".85"><stop offset="0" stop-color="${C.morado7}"/><stop offset="1" stop-color="${C.noche}"/></radialGradient></defs><rect width="1080" height="1920" fill="url(#gd)"/>
+     ${bunting(t,70,60,12)}${confetti(t,13.2,60,9)}${floaters(t,60,16,.7)}
+     ${shirt(C.rosa,'circulos',250,880+Math.sin(t*2)*10,250,-10)}${shirt(C.turquesa,'estrellas',540,840+Math.sin(t*2+1)*10,290,0)}${shirt(C.amarillo,'corazon',830,880+Math.sin(t*2+2)*10,250,10)}</g>`}
+  el('scene').innerHTML=s;
+
+  const a=eo(p(t,.4,1.1))*(1-p(t,3.1,3.5));show('a1',a,0,.6+.4*back(p(t,.4,1.1)));
+  const ab=back(p(t,1.2,1.8))*(1-p(t,3.1,3.5));show('a1b',cl(ab),(1-cl(ab))*40);
+  const b1=eo(p(t,3.7,4.3))*(1-p(t,7.4,7.8));show('b1',b1,(1-eo(p(t,3.7,4.3)))*-40);
+  const b2=eo(p(t,5.0,5.6))*(1-p(t,7.4,7.8));show('b2',b2,(1-eo(p(t,5.0,5.6)))*40);
+  const c1=eo(p(t,8.0,8.6))*(1-p(t,12.6,13));show('c1',c1,(1-eo(p(t,8.0,8.6)))*-40);
+  const c2=eo(p(t,9.6,10.2))*(1-p(t,12.6,13));show('c2',c2,(1-eo(p(t,9.6,10.2)))*40);
+  const d1=back(p(t,13.2,14));show('d1',cl(d1),0,.7+.3*d1);
+  const d2=eo(p(t,14.2,14.9));show('d2',d2,(1-d2)*30);
+  const bt=back(p(t,15.2,15.9)),pulse=t>15.9?1+.06*Math.max(0,Math.sin((t-15.9)*5)):1;
+  el('btn').style.opacity=cl(bt);el('btn').style.transform=`translateX(-50%) scale(${bt*pulse})`;
+  el('logo').style.opacity=eo(p(t,15.8,16.5));
+};
+window.render(0);
+</script>
+</body>
+</html>

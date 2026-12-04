@@ -1,0 +1,80 @@
+{
+  "voz": {
+    "modelo": "es-carlfm-x-low",
+    "velocidad": 0.92
+  },
+  "lineas": [
+    {
+      "t": 0.6,
+      "texto": "¡Ven a la feria de Manzanares!"
+    },
+    {
+      "t": 3.8,
+      "texto": "Este cinco y seis de diciembre, LUMA te espera."
+    },
+    {
+      "t": 8.2,
+      "texto": "Camisas estampadas para toda la familia, con diseños que cobran vida."
+    },
+    {
+      "t": 13.4,
+      "texto": "¡Visítanos y llévate la tuya! Te esperamos."
+    }
+  ],
+  "musica": {
+    "estilo": "feria",
+    "volumen": 0.4
+  },
+  "efectos": [
+    {
+      "t": 0.35,
+      "tipo": "tada",
+      "volumen": 0.5
+    },
+    {
+      "t": 1.2,
+      "tipo": "pop",
+      "volumen": 0.5
+    },
+    {
+      "t": 3.2,
+      "tipo": "whoosh",
+      "volumen": 0.45
+    },
+    {
+      "t": 4.05,
+      "tipo": "pop",
+      "volumen": 0.55
+    },
+    {
+      "t": 4.55,
+      "tipo": "pop",
+      "volumen": 0.55
+    },
+    {
+      "t": 7.5,
+      "tipo": "whoosh",
+      "volumen": 0.45
+    },
+    {
+      "t": 8.35,
+      "tipo": "brillo",
+      "volumen": 0.35
+    },
+    {
+      "t": 12.7,
+      "tipo": "whoosh",
+      "volumen": 0.45
+    },
+    {
+      "t": 13.2,
+      "tipo": "tada",
+      "volumen": 0.55
+    },
+    {
+      "t": 15.3,
+      "tipo": "ding",
+      "volumen": 0.5
+    }
+  ]
+}

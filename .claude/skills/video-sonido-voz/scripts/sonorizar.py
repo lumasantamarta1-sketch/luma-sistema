@@ -1,0 +1,324 @@
+#!/usr/bin/env python3
+"""Agrega voz en off, música y efectos de sonido a un video, sin servicios pagos.
+
+  medir     guion.json                      -> duración de cada línea de voz (para cuadrar el video)
+  muestras  carpeta/                        -> una muestra de cada voz y de cada estilo de música
+  mezclar   guion.json video.mp4 salida.mp4 -> video final con voz, música y efectos
+
+Requiere haber ejecutado instalar.py (crea ~/.cache/video-sonido-voz). El script se
+vuelve a lanzar solo con el Python de ese entorno si hace falta.
+"""
+import json
+import os
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+BASE = Path.home() / ".cache" / "video-sonido-voz"
+VENV_PY = BASE / "venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+
+try:
+    import numpy as np
+    try:
+        import piper_tts  # noqa: F401
+        PIPER_MOD = "piper_tts"
+    except ImportError:
+        import piper  # noqa: F401
+        PIPER_MOD = "piper"
+except ImportError:
+    if VENV_PY.exists() and Path(sys.executable).resolve() != VENV_PY.resolve():
+        os.execv(str(VENV_PY), [str(VENV_PY), *sys.argv])
+    sys.exit("Falta el entorno. Ejecuta primero: python3 instalar.py")
+
+SR = 44100
+VOZ_POR_DEFECTO = "es-carlfm-x-low"
+ESTILOS = ("alegre", "feria", "navidad", "emotivo")
+EFECTOS = ("pop", "whoosh", "campana", "ding", "tada", "brillo")
+
+
+# ---------------------------------------------------------------- audio io
+def leer_audio(ruta: Path) -> "np.ndarray":
+    """Cualquier audio -> mono float32 a 44.1 kHz (vía ffmpeg)."""
+    crudo = subprocess.run(
+        ["ffmpeg", "-v", "error", "-i", str(ruta), "-ac", "1", "-ar", str(SR), "-f", "f32le", "-"],
+        capture_output=True, check=True,
+    ).stdout
+    return np.frombuffer(crudo, dtype=np.float32).copy()
+
+
+def escribir_wav(ruta: Path, x: "np.ndarray") -> None:
+    x = np.clip(x, -1, 1)
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(SR), "-ac", "1", "-i", "-", str(ruta)],
+        input=x.astype(np.float32).tobytes(), check=True,
+    )
+
+
+def duracion_video(ruta: Path) -> float:
+    out = subprocess.run(
+        ["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(ruta)],
+        capture_output=True, text=True, check=True,
+    ).stdout
+    return float(out.strip())
+
+
+# ---------------------------------------------------------------- voz
+def modelo_voz(nombre: str) -> Path:
+    ruta = BASE / "voces" / nombre / f"{nombre}.onnx"
+    if not ruta.exists():
+        sys.exit(f"No encuentro la voz {nombre}. Ejecuta instalar.py. Voces: {', '.join(p.name for p in (BASE / 'voces').glob('*'))}")
+    return ruta
+
+
+def decir(texto: str, voz: str, velocidad: float, tmp: Path) -> "np.ndarray":
+    wav = tmp / f"voz_{abs(hash((texto, voz, velocidad)))}.wav"
+    subprocess.run(
+        [sys.executable, "-m", PIPER_MOD, "-m", str(modelo_voz(voz)), "-f", str(wav),
+         "--length-scale", f"{1 / max(velocidad, 0.3):.3f}", "--sentence-silence", "0.15"],
+        input=texto.encode("utf-8"), capture_output=True, check=True,
+    )
+    x = leer_audio(wav)
+    # recorta silencios del principio y del final
+    activo = np.where(np.abs(x) > 0.01)[0]
+    if len(activo):
+        x = x[max(0, activo[0] - 400): activo[-1] + 2000]
+    return x / (np.max(np.abs(x)) + 1e-9) * 0.9
+
+
+def pulir_voz(x: "np.ndarray") -> "np.ndarray":
+    """Quita graves, da presencia y comprime un poco (cadena de ffmpeg)."""
+    with tempfile.TemporaryDirectory() as d:
+        a, b = Path(d) / "a.wav", Path(d) / "b.wav"
+        escribir_wav(a, x)
+        subprocess.run(
+            ["ffmpeg", "-v", "error", "-y", "-i", str(a), "-af",
+             "highpass=f=90,equalizer=f=3000:t=q:w=1.2:g=3,acompressor=threshold=0.12:ratio=3:attack=5:release=120,"
+             "aecho=0.8:0.5:35:0.12", str(b)], check=True)
+        return leer_audio(b)
+
+
+# ---------------------------------------------------------------- síntesis
+def nota(n: int) -> float:  # número MIDI -> Hz
+    return 440.0 * 2 ** ((n - 69) / 12)
+
+
+def env(n: int, ataque: float, caida: float) -> "np.ndarray":
+    t = np.arange(n) / SR
+    return np.minimum(1, t / max(ataque, 1e-4)) * np.exp(-t / caida)
+
+
+def pulsado(f: float, dur: float, brillo: float = 1.0) -> "np.ndarray":
+    n = int(dur * SR); t = np.arange(n) / SR
+    s = sum((brillo ** (k - 1)) / k * np.sin(2 * np.pi * f * k * t) * np.exp(-t * (2 + k * 1.5)) for k in range(1, 7))
+    return s * env(n, 0.004, dur * 0.6)
+
+
+def campana(f: float, dur: float = 1.6) -> "np.ndarray":
+    n = int(dur * SR); t = np.arange(n) / SR
+    parciales = [(1, 1, 1.4), (2.0, .55, .9), (2.76, .4, .6), (5.4, .25, .35), (8.93, .12, .2)]
+    return sum(a * np.sin(2 * np.pi * f * r * t) * np.exp(-t / d) for r, a, d in parciales) * env(n, 0.002, 10) * 0.5
+
+
+def colchon(fs, dur: float) -> "np.ndarray":
+    n = int(dur * SR); t = np.arange(n) / SR
+    s = sum(np.sin(2 * np.pi * f * t + np.sin(2 * np.pi * 0.3 * t)) + 0.3 * np.sin(2 * np.pi * f * 2.003 * t) for f in fs)
+    a = np.minimum(1, t / 0.4) * np.minimum(1, (dur - t) / 0.4)
+    return s * a / len(fs)
+
+
+def bombo(dur: float = 0.35) -> "np.ndarray":
+    n = int(dur * SR); t = np.arange(n) / SR
+    f = 45 + 90 * np.exp(-t * 30)
+    return np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t * 9)
+
+
+def ruido(dur: float, caida: float, agudo: bool = True, semilla: int = 0) -> "np.ndarray":
+    n = int(dur * SR)
+    r = np.random.default_rng(semilla).uniform(-1, 1, n)
+    if agudo:
+        r = np.diff(r, prepend=0) * 0.5
+    return r * np.exp(-np.arange(n) / SR / caida)
+
+
+def poner(pista: "np.ndarray", sonido: "np.ndarray", t: float, vol: float = 1.0) -> None:
+    i = int(t * SR)
+    if i >= len(pista) or i < 0:
+        return
+    j = min(len(pista), i + len(sonido))
+    pista[i:j] += sonido[: j - i] * vol
+
+
+ACORDES = {  # grados en Do mayor, notas MIDI
+    "I": [60, 64, 67], "V": [55, 59, 62], "vi": [57, 60, 64], "IV": [53, 57, 60], "ii": [50, 53, 57], "iii": [52, 55, 59],
+}
+PROG = {
+    "alegre": ("I V vi IV", 112, 0),
+    "feria": ("I IV V IV", 124, 2),      # en Re
+    "navidad": ("I vi IV V", 96, 7),     # en Sol
+    "emotivo": ("vi IV I V", 76, 0),
+}
+
+
+def musica(estilo: str, dur: float) -> "np.ndarray":
+    if estilo not in PROG:
+        sys.exit(f"Estilo desconocido: {estilo}. Usa: {', '.join(ESTILOS)}")
+    grados, bpm, tono = PROG[estilo]
+    grados = grados.split()
+    pista = np.zeros(int((dur + 3) * SR))
+    beat = 60 / bpm
+    compas = 4 * beat
+    total_comp = int(np.ceil(dur / compas)) + 1
+    for c in range(total_comp):
+        t0 = c * compas
+        acorde = [n + tono for n in ACORDES[grados[c % len(grados)]]]
+        raiz = acorde[0] - 24
+        if estilo == "emotivo":
+            poner(pista, colchon([nota(n) for n in acorde], compas + 0.4), t0, 0.22)
+            for k, n in enumerate([acorde[0], acorde[1], acorde[2], acorde[1] + 12, acorde[2], acorde[1], acorde[0] + 12, acorde[2]]):
+                poner(pista, pulsado(nota(n + 12), 1.2, 0.5), t0 + k * beat / 2, 0.16)
+            poner(pista, pulsado(nota(raiz + 12), compas, 0.3), t0, 0.25)
+            continue
+        poner(pista, colchon([nota(n) for n in acorde], compas + 0.4), t0, 0.08)
+        for b in range(4):
+            tb = t0 + b * beat
+            poner(pista, pulsado(nota(raiz + (12 if b % 2 else 0)), beat * 0.9, 0.4), tb, 0.35)   # bajo
+            poner(pista, bombo(), tb, 0.55 if b in (0, 2) or estilo == "feria" else 0.0)
+            if b in (1, 3):
+                poner(pista, ruido(0.2, 0.05, True, c * 4 + b), tb, 0.25)                       # palmas
+            for h in range(2):
+                poner(pista, ruido(0.06, 0.012, True, 100 + c * 8 + b * 2 + h), tb + h * beat / 2, 0.08)  # hi-hat
+        arpegio = [0, 1, 2, 1, 2, 0, 1, 2]
+        for k, idx in enumerate(arpegio):
+            n = acorde[idx] + 12
+            if estilo == "navidad":
+                poner(pista, campana(nota(n + 12), 1.2), t0 + k * beat / 2, 0.10)
+                poner(pista, ruido(0.12, 0.03, True, 500 + c * 8 + k), t0 + k * beat / 2, 0.07)   # cascabeles
+            else:
+                poner(pista, pulsado(nota(n), beat, 0.7), t0 + k * beat / 2, 0.16)
+        if estilo == "feria" and c % 2 == 0:
+            poner(pista, campana(nota(acorde[2] + 24), 1.0), t0, 0.08)
+    pista = pista[: int(dur * SR)]
+    # entrada y salida suaves
+    fi, fo = int(0.3 * SR), int(min(2.0, dur / 4) * SR)
+    pista[:fi] *= np.linspace(0, 1, fi)
+    pista[-fo:] *= np.linspace(1, 0, fo)
+    return pista / (np.max(np.abs(pista)) + 1e-9) * 0.8
+
+
+def efecto(tipo: str) -> "np.ndarray":
+    if tipo == "pop":
+        n = int(0.15 * SR); t = np.arange(n) / SR
+        return np.sin(2 * np.pi * np.cumsum(900 * np.exp(-t * 25) + 300) / SR) * np.exp(-t * 30)
+    if tipo == "whoosh":
+        n = int(0.7 * SR); t = np.arange(n) / SR
+        r = np.convolve(np.random.default_rng(7).uniform(-1, 1, n), np.ones(12) / 12, "same")
+        return r * np.sin(np.pi * t / t[-1]) ** 2 * 1.6
+    if tipo == "campana":
+        return campana(nota(84), 2.0)
+    if tipo == "ding":
+        return campana(nota(91), 1.0) * 0.8
+    if tipo == "tada":
+        x = np.zeros(int(1.8 * SR))
+        for k, n in enumerate([72, 76, 79, 84]):
+            poner(x, campana(nota(n), 1.5), k * 0.09, 0.6)
+        return x
+    if tipo == "brillo":
+        x = np.zeros(int(1.2 * SR))
+        for k, n in enumerate([88, 91, 95, 100, 103]):
+            poner(x, campana(nota(n), 0.8), k * 0.06, 0.35)
+        return x
+    sys.exit(f"Efecto desconocido: {tipo}. Usa: {', '.join(EFECTOS)}")
+
+
+# ---------------------------------------------------------------- mezcla
+def suavizar(x: "np.ndarray", seg: float) -> "np.ndarray":
+    k = max(1, int(seg * SR))
+    return np.convolve(x, np.ones(k) / k, "same")
+
+
+def mezclar(guion: dict, video: Path, salida: Path) -> None:
+    dur = float(guion.get("duracion") or duracion_video(video))
+    n = int(dur * SR)
+    voz_cfg = guion.get("voz", {})
+    voz, vel = voz_cfg.get("modelo", VOZ_POR_DEFECTO), float(voz_cfg.get("velocidad", 1.0))
+    pista_voz, pista_fx = np.zeros(n), np.zeros(n)
+    with tempfile.TemporaryDirectory() as d:
+        tmp = Path(d)
+        fin_anterior = 0.0
+        for linea in guion.get("lineas", []):
+            x = pulir_voz(decir(linea["texto"], linea.get("voz", voz), float(linea.get("velocidad", vel)), tmp))
+            t = float(linea["t"])
+            if t < fin_anterior:
+                print(f"AVISO: la línea en {t}s empieza antes de que termine la anterior ({fin_anterior:.2f}s)")
+            if t + len(x) / SR > dur:
+                print(f"AVISO: la línea en {t}s se corta al final del video")
+            poner(pista_voz, x, t, float(voz_cfg.get("volumen", 1.0)))
+            fin_anterior = t + len(x) / SR
+        for fx in guion.get("efectos", []):
+            poner(pista_fx, efecto(fx["tipo"]), float(fx["t"]), float(fx.get("volumen", 0.5)))
+
+        m = guion.get("musica")
+        pista_mus = np.zeros(n)
+        if m:
+            if m.get("archivo"):
+                x = leer_audio(Path(m["archivo"]))[:n]
+                x = x / (np.max(np.abs(x)) + 1e-9) * 0.8
+                fo = int(min(2.0, dur / 4) * SR)
+                if len(x) == n:
+                    x[-fo:] *= np.linspace(1, 0, fo)
+            else:
+                x = musica(m.get("estilo", "alegre"), dur)
+            pista_mus[: len(x)] = x * float(m.get("volumen", 0.35))
+            # baja la música mientras habla la voz (ducking)
+            hablando = suavizar((np.abs(pista_voz) > 0.02).astype(float), 0.25)
+            hablando = np.clip(suavizar(hablando * 3, 0.3), 0, 1)
+            pista_mus *= 1 - hablando * float(m.get("bajar_con_voz", 0.6))
+
+        mezcla = pista_voz + pista_mus + pista_fx
+        wav = tmp / "mezcla.wav"
+        escribir_wav(wav, mezcla / max(1.0, np.max(np.abs(mezcla))))
+        subprocess.run(
+            ["ffmpeg", "-v", "error", "-y", "-i", str(video), "-i", str(wav),
+             "-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy",
+             "-af", "loudnorm=I=-14:TP=-1.5:LRA=11", "-ar", "48000", "-c:a", "aac", "-b:a", "192k",
+             "-shortest", "-movflags", "+faststart", str(salida)], check=True)
+    print("Listo:", salida)
+
+
+def medir(guion: dict) -> None:
+    voz_cfg = guion.get("voz", {})
+    voz, vel = voz_cfg.get("modelo", VOZ_POR_DEFECTO), float(voz_cfg.get("velocidad", 1.0))
+    with tempfile.TemporaryDirectory() as d:
+        fin = 0.0
+        for linea in guion.get("lineas", []):
+            x = decir(linea["texto"], linea.get("voz", voz), float(linea.get("velocidad", vel)), Path(d))
+            dur = len(x) / SR
+            t = float(linea.get("t", fin))
+            print(f"{t:6.2f}s -> {t + dur:6.2f}s  ({dur:4.2f}s)  {linea['texto']}")
+            fin = t + dur + 0.3
+
+
+def muestras(carpeta: Path) -> None:
+    carpeta.mkdir(parents=True, exist_ok=True)
+    frase = "Hola, así suena esta voz para tus videos."
+    with tempfile.TemporaryDirectory() as d:
+        for v in sorted(p.name for p in (BASE / "voces").glob("*")):
+            escribir_wav(carpeta / f"voz-{v}.wav", pulir_voz(decir(frase, v, 1.0, Path(d))))
+    for e in ESTILOS:
+        escribir_wav(carpeta / f"musica-{e}.wav", musica(e, 12) * 0.9)
+    print("Muestras en", carpeta)
+
+
+if __name__ == "__main__":
+    if len(sys.argv) < 3:
+        sys.exit(__doc__)
+    cmd = sys.argv[1]
+    if cmd == "medir":
+        medir(json.loads(Path(sys.argv[2]).read_text(encoding="utf-8")))
+    elif cmd == "muestras":
+        muestras(Path(sys.argv[2]))
+    elif cmd == "mezclar" and len(sys.argv) == 5:
+        mezclar(json.loads(Path(sys.argv[2]).read_text(encoding="utf-8")), Path(sys.argv[3]), Path(sys.argv[4]))
+    else:
+        sys.exit(__doc__)

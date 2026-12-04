@@ -14,6 +14,8 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     // Herramientas de prueba locales
     "pruebas/**",
+    // Skills de Claude Code (scripts de apoyo, no son parte de la app)
+    ".claude/**",
   ]),
 ]);
 
