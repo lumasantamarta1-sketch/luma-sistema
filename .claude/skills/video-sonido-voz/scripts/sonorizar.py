@@ -32,7 +32,7 @@ except ImportError:
     sys.exit("Falta el entorno. Ejecuta primero: python3 instalar.py")
 
 SR = 44100
-VOZ_POR_DEFECTO = "es-carlfm-x-low"
+VOCES_KOKORO = ("em_alex", "em_santa", "ef_dora")  # español: hombre, hombre (Papá Noel), mujer
 ESTILOS = ("alegre", "feria", "navidad", "emotivo")
 EFECTOS = ("pop", "whoosh", "campana", "ding", "tada", "brillo")
 
@@ -64,6 +64,25 @@ def duracion_video(ruta: Path) -> float:
 
 
 # ---------------------------------------------------------------- voz
+_KOKORO = None
+
+
+def kokoro():
+    global _KOKORO
+    if _KOKORO is None:
+        try:
+            from kokoro_onnx import Kokoro
+        except ImportError:
+            sys.exit("Falta Kokoro. Ejecuta instalar.py de nuevo.")
+        d = BASE / "kokoro"
+        _KOKORO = Kokoro(str(d / "kokoro-v1.0.int8.onnx"), str(d / "voices-v1.0.bin"))
+    return _KOKORO
+
+
+def voz_por_defecto() -> str:
+    return "kokoro:em_alex" if (BASE / "kokoro" / "voices-v1.0.bin").exists() else "es-carlfm-x-low"
+
+
 def modelo_voz(nombre: str) -> Path:
     ruta = BASE / "voces" / nombre / f"{nombre}.onnx"
     if not ruta.exists():
@@ -71,14 +90,33 @@ def modelo_voz(nombre: str) -> Path:
     return ruta
 
 
-def decir(texto: str, voz: str, velocidad: float, tmp: Path) -> "np.ndarray":
+def bajar_tono(x: "np.ndarray", semitonos: float) -> "np.ndarray":
+    """Cambia el tono sin cambiar la duración ni deformar la voz (rubberband de ffmpeg)."""
+    if not semitonos:
+        return x
+    with tempfile.TemporaryDirectory() as d:
+        a, b = Path(d) / "a.wav", Path(d) / "b.wav"
+        escribir_wav(a, x)
+        subprocess.run(
+            ["ffmpeg", "-v", "error", "-y", "-i", str(a), "-af",
+             f"rubberband=pitch={2 ** (semitonos / 12):.4f}:formant=preserved:pitchq=quality", str(b)], check=True)
+        return leer_audio(b)
+
+
+def decir(texto: str, voz: str, velocidad: float, tmp: Path, tono: float = 0.0) -> "np.ndarray":
     wav = tmp / f"voz_{abs(hash((texto, voz, velocidad)))}.wav"
-    subprocess.run(
-        [sys.executable, "-m", PIPER_MOD, "-m", str(modelo_voz(voz)), "-f", str(wav),
-         "--length-scale", f"{1 / max(velocidad, 0.3):.3f}", "--sentence-silence", "0.15"],
-        input=texto.encode("utf-8"), capture_output=True, check=True,
-    )
-    x = leer_audio(wav)
+    if voz.startswith("kokoro:"):
+        audio, sr = kokoro().create(texto, voice=voz.split(":", 1)[1], speed=velocidad, lang="es")
+        crudo = tmp / "kokoro.f32"
+        crudo.write_bytes(np.asarray(audio, dtype=np.float32).tobytes())
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(sr), "-ac", "1", "-i", str(crudo), str(wav)], check=True)
+    else:
+        subprocess.run(
+            [sys.executable, "-m", PIPER_MOD, "-m", str(modelo_voz(voz)), "-f", str(wav),
+             "--length-scale", f"{1 / max(velocidad, 0.3):.3f}", "--sentence-silence", "0.15"],
+            input=texto.encode("utf-8"), capture_output=True, check=True,
+        )
+    x = bajar_tono(leer_audio(wav), tono)
     # recorta silencios del principio y del final
     activo = np.where(np.abs(x) > 0.01)[0]
     if len(activo):
@@ -87,13 +125,13 @@ def decir(texto: str, voz: str, velocidad: float, tmp: Path) -> "np.ndarray":
 
 
 def pulir_voz(x: "np.ndarray") -> "np.ndarray":
-    """Quita graves, da presencia y comprime un poco (cadena de ffmpeg)."""
+    """Limpia retumbes, da cuerpo y presencia y comprime un poco (cadena de ffmpeg)."""
     with tempfile.TemporaryDirectory() as d:
         a, b = Path(d) / "a.wav", Path(d) / "b.wav"
         escribir_wav(a, x)
         subprocess.run(
             ["ffmpeg", "-v", "error", "-y", "-i", str(a), "-af",
-             "highpass=f=90,equalizer=f=3000:t=q:w=1.2:g=3,acompressor=threshold=0.12:ratio=3:attack=5:release=120,"
+             "highpass=f=70,bass=g=2.5:f=150,equalizer=f=3000:t=q:w=1.2:g=2.5,acompressor=threshold=0.12:ratio=3:attack=5:release=120,"
              "aecho=0.8:0.5:35:0.12", str(b)], check=True)
         return leer_audio(b)
 
@@ -241,13 +279,14 @@ def mezclar(guion: dict, video: Path, salida: Path) -> None:
     dur = float(guion.get("duracion") or duracion_video(video))
     n = int(dur * SR)
     voz_cfg = guion.get("voz", {})
-    voz, vel = voz_cfg.get("modelo", VOZ_POR_DEFECTO), float(voz_cfg.get("velocidad", 1.0))
+    voz, vel = voz_cfg.get("modelo", voz_por_defecto()), float(voz_cfg.get("velocidad", 1.0))
+    tono = float(voz_cfg.get("tono", 0))
     pista_voz, pista_fx = np.zeros(n), np.zeros(n)
     with tempfile.TemporaryDirectory() as d:
         tmp = Path(d)
         fin_anterior = 0.0
         for linea in guion.get("lineas", []):
-            x = pulir_voz(decir(linea["texto"], linea.get("voz", voz), float(linea.get("velocidad", vel)), tmp))
+            x = pulir_voz(decir(linea["texto"], linea.get("voz", voz), float(linea.get("velocidad", vel)), tmp, float(linea.get("tono", tono))))
             t = float(linea["t"])
             if t < fin_anterior:
                 print(f"AVISO: la línea en {t}s empieza antes de que termine la anterior ({fin_anterior:.2f}s)")
@@ -288,11 +327,12 @@ def mezclar(guion: dict, video: Path, salida: Path) -> None:
 
 def medir(guion: dict) -> None:
     voz_cfg = guion.get("voz", {})
-    voz, vel = voz_cfg.get("modelo", VOZ_POR_DEFECTO), float(voz_cfg.get("velocidad", 1.0))
+    voz, vel = voz_cfg.get("modelo", voz_por_defecto()), float(voz_cfg.get("velocidad", 1.0))
+    tono = float(voz_cfg.get("tono", 0))
     with tempfile.TemporaryDirectory() as d:
         fin = 0.0
         for linea in guion.get("lineas", []):
-            x = decir(linea["texto"], linea.get("voz", voz), float(linea.get("velocidad", vel)), Path(d))
+            x = decir(linea["texto"], linea.get("voz", voz), float(linea.get("velocidad", vel)), Path(d), float(linea.get("tono", tono)))
             dur = len(x) / SR
             t = float(linea.get("t", fin))
             print(f"{t:6.2f}s -> {t + dur:6.2f}s  ({dur:4.2f}s)  {linea['texto']}")
@@ -303,8 +343,15 @@ def muestras(carpeta: Path) -> None:
     carpeta.mkdir(parents=True, exist_ok=True)
     frase = "Hola, así suena esta voz para tus videos."
     with tempfile.TemporaryDirectory() as d:
-        for v in sorted(p.name for p in (BASE / "voces").glob("*")):
-            escribir_wav(carpeta / f"voz-{v}.wav", pulir_voz(decir(frase, v, 1.0, Path(d))))
+        voces = sorted(p.name for p in (BASE / "voces").glob("*"))
+        if (BASE / "kokoro" / "voices-v1.0.bin").exists():
+            voces += [f"kokoro:{v}" for v in VOCES_KOKORO]
+        for v in voces:
+            escribir_wav(carpeta / f"voz-{v.replace(':', '-')}.wav", pulir_voz(decir(frase, v, 1.0, Path(d))))
+        for v, t in (("kokoro:em_alex", -2), ("kokoro:em_alex", -3), ("kokoro:em_santa", -2)):
+            if v.startswith("kokoro:") and not (BASE / "kokoro" / "voices-v1.0.bin").exists():
+                continue
+            escribir_wav(carpeta / f"voz-{v.replace(':', '-')}-tono{t}.wav", pulir_voz(decir(frase, v, 1.0, Path(d), t)))
     for e in ESTILOS:
         escribir_wav(carpeta / f"musica-{e}.wav", musica(e, 12) * 0.9)
     print("Muestras en", carpeta)

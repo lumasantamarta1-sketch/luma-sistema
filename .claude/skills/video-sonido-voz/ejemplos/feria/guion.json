@@ -1,7 +1,8 @@
 {
   "voz": {
-    "modelo": "es-carlfm-x-low",
-    "velocidad": 0.92
+    "modelo": "kokoro:em_alex",
+    "velocidad": 0.9,
+    "tono": -3
   },
   "lineas": [
     {

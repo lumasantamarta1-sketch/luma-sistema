@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Instala lo necesario para sonorizar videos: un entorno de Python con Piper TTS
-y numpy, y voces en español. Todo queda en ~/.cache/video-sonido-voz/.
+"""Instala lo necesario para sonorizar videos: un entorno de Python con Piper TTS,
+Kokoro y numpy, y voces en español. Todo queda en ~/.cache/video-sonido-voz/.
 
 Uso:  python3 instalar.py            (en Windows: py instalar.py)
 Se puede volver a ejecutar sin problema: solo descarga lo que falte.
@@ -28,6 +28,14 @@ VOCES_ES = {
 }
 URL = "https://github.com/rhasspy/piper/releases/download/v0.0.2/voice-{nombre}.tar.gz"
 
+# Kokoro (Apache 2.0, uso comercial permitido): voces más naturales, en español
+# em_alex y em_santa (hombre) y ef_dora (mujer). Modelo publicado en GitHub por kokoro-onnx.
+KOKORO_URL = "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/{archivo}"
+KOKORO = {
+    "kokoro-v1.0.int8.onnx": "6e742170d309016e5891a994e1ce1559c702a2ccd0075e67ef7157974f6406cb",
+    "voices-v1.0.bin": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d",
+}
+
 
 def python_venv() -> Path:
     return VENV / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
@@ -37,8 +45,8 @@ def instalar_entorno() -> None:
     if not python_venv().exists():
         print("Creando entorno de Python en", VENV)
         venv.EnvBuilder(with_pip=True).create(VENV)
-    print("Instalando piper-tts y numpy…")
-    subprocess.check_call([str(python_venv()), "-m", "pip", "install", "-q", "--upgrade", "piper-tts", "numpy"])
+    print("Instalando piper-tts, kokoro-onnx y numpy…")
+    subprocess.check_call([str(python_venv()), "-m", "pip", "install", "-q", "--upgrade", "piper-tts", "kokoro-onnx", "numpy"])
 
 
 def sha256(ruta: Path) -> str:
@@ -68,6 +76,21 @@ def descargar_voz(nombre: str, esperado: str) -> None:
         sys.exit(f"La voz {nombre} no coincide con el hash esperado; se borró la descarga.")
 
 
+def descargar_kokoro() -> None:
+    d = BASE / "kokoro"
+    d.mkdir(parents=True, exist_ok=True)
+    for archivo, esperado in KOKORO.items():
+        ruta = d / archivo
+        if ruta.exists() and sha256(ruta) == esperado:
+            print("Kokoro listo:", archivo)
+            continue
+        print("Descargando Kokoro:", archivo, "(puede tardar)")
+        urllib.request.urlretrieve(KOKORO_URL.format(archivo=archivo), ruta)
+        if sha256(ruta) != esperado:
+            ruta.unlink(missing_ok=True)
+            sys.exit(f"{archivo} no coincide con el hash esperado; se borró la descarga.")
+
+
 def comprobar_ffmpeg() -> None:
     try:
         subprocess.run(["ffmpeg", "-version"], capture_output=True, check=True)
@@ -80,5 +103,6 @@ if __name__ == "__main__":
     instalar_entorno()
     for n, h in VOCES_ES.items():
         descargar_voz(n, h)
+    descargar_kokoro()
     comprobar_ffmpeg()
     print("Listo. Python del entorno:", python_venv())
