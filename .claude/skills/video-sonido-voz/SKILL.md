@@ -25,7 +25,7 @@ Voces (`"modelo"` en el guion):
 
 | voz | notas |
 |---|---|
-| `kokoro:em_alex` (por defecto) | hombre, la más natural. Con `"tono": -3` queda **gruesa y cálida** (la que le gustó a LUMA) |
+| `kokoro:em_alex` (por defecto) | hombre, la más natural. Con `"tono": -3` queda **gruesa y cálida** (la elegida para los videos de LUMA) |
 | `kokoro:em_santa` | hombre, estilo Papá Noel |
 | `kokoro:ef_dora` | mujer |
 | `es-carlfm-x-low` | Piper, robótica; solo si Kokoro no está instalado |
@@ -102,7 +102,7 @@ cobran vida». No inventes precios, direcciones, teléfonos ni promociones: píd
 
 ## Audio propio
 
-Para usar una locución grabada por el usuario en lugar de Piper, pásala como música
+Para usar una locución grabada por el usuario en lugar de la voz sintética, pásala como música
 con `"bajar_con_voz": 0` y volumen 1, o mézclala con ffmpeg directamente.
 
 ## Ejemplo completo
