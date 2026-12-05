@@ -136,6 +136,19 @@ def pulir_voz(x: "np.ndarray") -> "np.ndarray":
         return leer_audio(b)
 
 
+def pulir_grabacion(x: "np.ndarray") -> "np.ndarray":
+    """Para una voz grabada con el celular: quita ruido de fondo y retumbes, da presencia y empareja el volumen."""
+    with tempfile.TemporaryDirectory() as d:
+        a, b = Path(d) / "a.wav", Path(d) / "b.wav"
+        escribir_wav(a, x / (np.max(np.abs(x)) + 1e-9) * 0.9)
+        subprocess.run(
+            ["ffmpeg", "-v", "error", "-y", "-i", str(a), "-af",
+             "highpass=f=80,afftdn=nf=-30,equalizer=f=3000:t=q:w=1.2:g=2,"
+             "acompressor=threshold=0.1:ratio=3:attack=5:release=150,agate=threshold=0.015:ratio=3:release=200", str(b)], check=True)
+        y = leer_audio(b)
+    return y / (np.max(np.abs(y)) + 1e-9) * 0.9
+
+
 # ---------------------------------------------------------------- síntesis
 def nota(n: int) -> float:  # número MIDI -> Hz
     return 440.0 * 2 ** ((n - 69) / 12)
@@ -383,6 +396,13 @@ def mezclar(guion: dict, video: Path, salida: Path) -> None:
                 print(f"AVISO: la línea en {t}s se corta al final del video")
             poner(pista_voz, x, t, float(voz_cfg.get("volumen", 1.0)))
             fin_anterior = t + len(x) / SR
+        loc = guion.get("locucion")  # voz grabada por el usuario (nota de voz del celular, etc.)
+        if loc:
+            x = pulir_grabacion(leer_audio(Path(loc["archivo"])))
+            x = x[int(float(loc.get("recorte", 0)) * SR):]
+            if float(loc.get("t", 0)) + len(x) / SR > dur:
+                print("AVISO: la locución es más larga que el video y se corta al final")
+            poner(pista_voz, x, float(loc.get("t", 0)), float(loc.get("volumen", 1.0)))
         for fx in guion.get("efectos", []):
             poner(pista_fx, efecto(fx["tipo"]), float(fx["t"]), float(fx.get("volumen", 0.5)))
 

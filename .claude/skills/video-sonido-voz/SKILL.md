@@ -108,8 +108,19 @@ cobran vida». No inventes precios, direcciones, teléfonos ni promociones: píd
 
 ## Audio propio
 
-Para usar una locución grabada por el usuario en lugar de la voz sintética, pásala como música
-con `"bajar_con_voz": 0` y volumen 1, o mézclala con ffmpeg directamente.
+Para usar una locución grabada por el usuario (nota de voz del celular, .m4a/.mp3/.wav) en
+lugar de la voz sintética, ponla en `"locucion"`; se limpia el ruido de fondo y la música baja
+sola mientras habla:
+
+```json
+{"locucion": {"archivo": "voz.m4a", "recorte": 3.0, "t": 0, "volumen": 1.0},
+ "musica": {"estilo": "nochebuena", "volumen": 0.45, "bajar_con_voz": 0.85}, "efectos": []}
+```
+
+`recorte` quita los primeros segundos de la grabación (el silencio antes de hablar). Ajusta el
+video a los tiempos de la grabación, no al revés: detecta las pausas con
+`ffmpeg -i voz.m4a -af silencedetect=noise=-25dB:d=0.3 -f null -` y cuadra cada frase con ellas.
+No pongas efectos fuertes (`tada`, `ding`) encima de las palabras: tapan la voz.
 
 ## Ejemplo completo
 
