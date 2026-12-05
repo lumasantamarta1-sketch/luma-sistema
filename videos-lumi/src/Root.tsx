@@ -2,6 +2,7 @@ import React from 'react';
 import {Composition, Folder} from 'remotion';
 import './theme';
 import {conMusica} from './sfx';
+import {ComercialAdvance} from './comercial/Comercial';
 import {NocheVideo} from './NocheVideo';
 import {MensajesVideo} from './MensajesVideo';
 import {CuentaVideo} from './CuentaVideo';
@@ -26,6 +27,9 @@ const NocheVideoM = conMusica(NocheVideo);
 // Duraciones = suma de escenas - transiciones.
 export const RemotionRoot: React.FC = () => (
   <>
+  <Folder name="Advance">
+    <Composition id="Advance-Comercial" component={ComercialAdvance} durationInFrames={600} fps={30} width={1080} height={1920} />
+  </Folder>
   <Folder name="Lumi-Ganchos">
     <Composition id="Gancho-VentaPerdida" component={GanchoPerdidaVideoM} durationInFrames={540} fps={30} width={1080} height={1920} />
     <Composition id="Gancho-RespondeHonesto" component={GanchoPreguntaVideoM} durationInFrames={510} fps={30} width={1080} height={1920} />
