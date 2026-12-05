@@ -200,7 +200,7 @@ export const Brand: React.FC<{dark?: boolean}> = ({dark}) => (
 );
 
 /** Cierre común: orbe, frase, botón "Probar Lumi gratis". */
-export const CTA: React.FC<{line1: string; line2: string}> = ({line1, line2}) => {
+export const CTA: React.FC<{line1: string; line2: string; sub?: string}> = ({line1, line2, sub}) => {
   const frame = useCurrentFrame();
   const orb = usePop(0, 12);
   const btn = usePop(22, 10);
@@ -233,7 +233,7 @@ export const CTA: React.FC<{line1: string; line2: string}> = ({line1, line2}) =>
           ✓ Probar Lumi gratis
         </div>
         <div style={{marginTop: 36, fontSize: 36, color: '#55618A', opacity: interpolate(frame, [30, 45], [0, 1], clamp)}}>
-          La demo es hablar con ella. Link en la bio.
+          {sub ?? 'La demo es hablar con ella. Link en la bio.'}
         </div>
       </AbsoluteFill>
       <Brand dark />
