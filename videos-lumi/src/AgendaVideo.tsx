@@ -4,6 +4,7 @@ import {TransitionSeries, linearTiming} from '@remotion/transitions';
 import {fade} from '@remotion/transitions/fade';
 import {C} from './theme';
 import {Bg, Brand, Bubble, CTA, Kicker, LumiOrb, Rise, clamp, usePop} from './ui';
+import {Sfx} from './sfx';
 
 const DIAS = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
 
@@ -11,7 +12,9 @@ const Calendario: React.FC = () => {
   const frame = useCurrentFrame();
   const cells = 28;
   return (
-    <Bg>
+    <Bg quiet>
+      <Sfx name="impact" volume={0.6} />
+      <Sfx name="conteo" at={30} volume={0.5} />
       <AbsoluteFill style={{padding: '200px 90px'}}>
         <Kicker>AGENDA AUTOMÁTICA</Kicker>
         <Rise delay={3} style={{fontSize: 104, fontWeight: 800, color: 'white', lineHeight: 1.08, marginTop: 40}}>

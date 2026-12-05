@@ -5,6 +5,7 @@ import {fade} from '@remotion/transitions/fade';
 import {slide} from '@remotion/transitions/slide';
 import {C} from './theme';
 import {Bg, CTA, Kicker, LumiOrb, Rise, clamp, usePop} from './ui';
+import {Sfx} from './sfx';
 
 const peso = (n: number) => '$' + Math.round(n).toLocaleString('es-CO').replace(/,/g, '.');
 
@@ -17,6 +18,7 @@ const Row: React.FC<{text: string; delay: number; good?: boolean}> = ({text, del
       <span style={{color: good ? C.blue : C.red, fontWeight: 800, width: 50}}>{good ? '✓' : '✕'}</span>
       <span style={{position: 'relative', color: good ? '#1B2550' : 'white', fontWeight: good ? 600 : 400}}>
         {text}
+        <Sfx name={good ? 'pop' : 'send'} at={delay} volume={0.5} />
         {!good ? <span style={{position: 'absolute', left: 0, top: '52%', height: 5, width: `${strike}%`, background: C.red}} /> : null}
       </span>
     </div>
@@ -24,7 +26,8 @@ const Row: React.FC<{text: string; delay: number; good?: boolean}> = ({text, del
 };
 
 const Pregunta: React.FC = () => (
-  <Bg>
+  <Bg quiet>
+    <Sfx name="impact" volume={0.7} />
     <AbsoluteFill style={{padding: '0 90px', justifyContent: 'center'}}>
       <Kicker>PREGUNTA INCÓMODA</Kicker>
       <Rise delay={5} style={{fontSize: 110, fontWeight: 800, color: 'white', lineHeight: 1.08, marginTop: 40}}>
@@ -43,6 +46,7 @@ const Empleado: React.FC = () => {
   return (
     <Bg>
       <AbsoluteFill style={{padding: '220px 90px'}}>
+        <Sfx name="conteo" at={5} volume={0.6} />
         <Kicker color={C.muted}>UN EMPLEADO</Kicker>
         <div style={{fontSize: 150, fontWeight: 800, color: 'white', marginTop: 40, letterSpacing: -3}}>{peso(v)}</div>
         <div style={{fontSize: 40, color: C.muted, marginBottom: 60}}>al mes, con prestaciones</div>
@@ -106,6 +110,7 @@ const Pasos: React.FC = () => {
           );
         })}
         <div style={{marginTop: 30, transform: `scale(${badge})`, transformOrigin: 'left', background: C.blue, color: 'white', borderRadius: 30, padding: '28px 40px', alignSelf: 'flex-start'}}>
+          <Sfx name="ding" at={70} volume={0.5} />
           <div style={{fontSize: 50, fontWeight: 700}}>✓ Lista en 24 horas.</div>
           <div style={{fontSize: 34, opacity: 0.85}}>Mismo WhatsApp, mismo número.</div>
         </div>

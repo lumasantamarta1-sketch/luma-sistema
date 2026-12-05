@@ -4,6 +4,7 @@ import {TransitionSeries, linearTiming} from '@remotion/transitions';
 import {fade} from '@remotion/transitions/fade';
 import {C} from './theme';
 import {Bg, Brand, CTA, LumiOrb, Rise, clamp, usePop} from './ui';
+import {Sfx} from './sfx';
 
 const PREGUNTAS = ['¿CITAS?', '¿Hay turno hoy?', '¿Cuánto el corte?', '¿Atienden ya?', '¿CITAS?', '¿Mañana a las 4?', '¿Precio barba?', '¿Están abiertos?', '¿CITAS?', '¿Me guardas cupo?'];
 
@@ -11,7 +12,8 @@ const Caos: React.FC = () => {
   const frame = useCurrentFrame();
   const buzz = Math.sin(frame * 2.2) * (frame % 20 < 10 ? 10 : 0);
   return (
-    <Bg>
+    <Bg quiet>
+      {PREGUNTAS.map((q, i) => <Sfx key={`s${i}`} name={q === '¿CITAS?' ? 'impact' : 'ding'} at={i * 7} volume={q === '¿CITAS?' ? 0.35 : 0.3} />)}
       {PREGUNTAS.map((q, i) => {
         const at = i * 7;
         const p = interpolate(frame - at, [0, 8], [0, 1], clamp);
@@ -44,6 +46,7 @@ const Presentacion: React.FC = () => {
   return (
     <Bg light>
       <AbsoluteFill style={{alignItems: 'center', justifyContent: 'center', textAlign: 'center', padding: 90}}>
+        <Sfx name="success" at={4} volume={0.5} />
         <div style={{transform: `scale(${p}) rotate(${wave}deg)`}}>
           <LumiOrb size={560} />
         </div>

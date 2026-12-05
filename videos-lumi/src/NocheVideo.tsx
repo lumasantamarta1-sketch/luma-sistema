@@ -5,13 +5,15 @@ import {fade} from '@remotion/transitions/fade';
 import {slide} from '@remotion/transitions/slide';
 import {C} from './theme';
 import {Bg, Bubble, Brand, CTA, Kicker, LumiOrb, Rise, Typing, clamp, usePop} from './ui';
+import {Sfx} from './sfx';
 
 const Reloj: React.FC = () => {
   const frame = useCurrentFrame();
   const p = usePop(0, 18);
   const min = Math.min(14, Math.floor(interpolate(frame, [0, 40], [0, 14], clamp)));
   return (
-    <Bg>
+    <Bg quiet>
+      <Sfx name="impact" volume={0.7} />
       <AbsoluteFill style={{alignItems: 'center', justifyContent: 'center', textAlign: 'center', padding: 90}}>
         <div style={{fontSize: 46, color: C.muted, marginBottom: 20}}>🌙 Martes</div>
         <div style={{fontSize: 230, fontWeight: 800, color: 'white', transform: `scale(${p})`, letterSpacing: -6}}>
@@ -54,6 +56,7 @@ const Chat: React.FC = () => {
         <div style={{alignSelf: 'center', marginTop: 50, transform: `scale(${badge})`, background: C.blue, color: 'white', fontSize: 40, fontWeight: 600, padding: '20px 44px', borderRadius: 999}}>
           ⚡ respondió en 3 segundos
         </div>
+        <Sfx name="ding" at={170} volume={0.6} />
       </AbsoluteFill>
     </Bg>
   );

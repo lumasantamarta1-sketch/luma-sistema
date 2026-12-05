@@ -4,6 +4,7 @@ import {TransitionSeries, linearTiming} from '@remotion/transitions';
 import {fade} from '@remotion/transitions/fade';
 import {C} from './theme';
 import {Bg, Brand, Bubble, CTA, Kicker, LumiOrb, Rise, clamp, usePop} from './ui';
+import {Sfx} from './sfx';
 
 /**
  * Gancho de los primeros 2 segundos: el texto ya está en pantalla en el cuadro 0
@@ -16,7 +17,8 @@ const Gancho: React.FC<{top?: string; big: string; accent: string; light?: boole
   const shake = frame > 3 && frame < 12 ? Math.sin(frame * 5) * (12 - frame) * 0.8 : 0;
   const bar = interpolate(frame, [6, 20], [0, 1], clamp);
   return (
-    <Bg light={light}>
+    <Bg light={light} quiet>
+      <Sfx name="impact" volume={0.9} />
       <AbsoluteFill style={{padding: '0 100px', justifyContent: 'center', transform: `scale(${z}) translateX(${shake}px)`}}>
         {top ? <div style={{fontSize: 44, fontWeight: 600, color: light ? C.blue : C.sky, marginBottom: 30}}>{top}</div> : null}
         <div style={{fontSize: 108, fontWeight: 800, lineHeight: 1.06, color: light ? '#1B2550' : 'white'}}>{big}</div>
@@ -72,6 +74,7 @@ const ChatPerdido: React.FC = () => {
         <div style={{alignSelf: 'center', marginTop: 70, transform: `scale(${stamp}) rotate(-6deg)`, border: `8px solid ${C.red}`, color: C.red, fontSize: 70, fontWeight: 800, padding: '14px 40px', borderRadius: 20}}>
           VENTA PERDIDA
         </div>
+        <Sfx name="stamp" at={150} volume={0.9} />
       </AbsoluteFill>
     </Bg>
   );
@@ -91,6 +94,7 @@ const RespuestaLumi: React.FC = () => {
         <div style={{alignSelf: 'center', marginTop: 60, transform: `scale(${badge})`, background: C.green, color: C.navy, fontSize: 56, fontWeight: 800, padding: '18px 44px', borderRadius: 999}}>
           ✓ VENTA CERRADA
         </div>
+        <Sfx name="success" at={60} volume={0.6} />
       </AbsoluteFill>
     </Bg>
   );
@@ -132,6 +136,7 @@ const Encuesta: React.FC = () => {
         <Rise delay={2} style={{fontSize: 84, fontWeight: 800, color: 'white', lineHeight: 1.12, margin: '30px 0 60px'}}>
           ¿Cuántos mensajes quedaron sin respuesta anoche?
         </Rise>
+        <Sfx name="send" at={70} volume={0.8} />
         {opts.map((o, i) => {
           const p = usePop(20 + i * 8, 14);
           const on = pick === i;
@@ -201,6 +206,7 @@ const Calculo: React.FC = () => {
           })}
         </div>
         <div style={{height: 6, background: C.sky, width: interpolate(frame, [95, 110], [0, 900], clamp), margin: '10px 0 30px'}} />
+        <Sfx name="conteo" at={110} volume={0.7} />
         <div style={{fontSize: 150, fontWeight: 800, color: C.red, letterSpacing: -3, opacity: frame > 108 ? 1 : 0}}>{peso(total)}</div>
         <div style={{fontSize: 48, color: 'white', fontWeight: 600, opacity: interpolate(frame, [150, 162], [0, 1], clamp)}}>que se te van cada mes.</div>
       </AbsoluteFill>
@@ -240,6 +246,7 @@ const Razones: React.FC = () => {
             <div key={t} style={{opacity: p, transform: `translateX(${(1 - p) * -60}px)`, fontSize: 80, fontWeight: 700, color: C.muted, marginBottom: 40, display: 'flex', gap: 30}}>
               <span style={{color: C.red}}>✕</span>
               {t}
+              <Sfx name="pop" at={i * 22} volume={0.7} />
             </div>
           );
         })}

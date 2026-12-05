@@ -5,6 +5,7 @@ import {fade} from '@remotion/transitions/fade';
 import {slide} from '@remotion/transitions/slide';
 import {C} from './theme';
 import {Bg, Brand, CTA, Kicker, LumiOrb, Rise, clamp, usePop} from './ui';
+import {Sfx} from './sfx';
 
 const Numero: React.FC<{n: number; label: string; sub: string; light?: boolean}> = ({n, label, sub, light}) => {
   const frame = useCurrentFrame();
@@ -13,6 +14,7 @@ const Numero: React.FC<{n: number; label: string; sub: string; light?: boolean}>
   return (
     <Bg light={light}>
       <AbsoluteFill style={{padding: '0 90px', justifyContent: 'center'}}>
+        <Sfx name="conteo" volume={0.45} />
         <Kicker color={light ? C.blue : C.sky}>DISPONIBILIDAD</Kicker>
         <div style={{fontSize: 560, fontWeight: 800, color: light ? C.blue : C.sky, lineHeight: 1, transform: `scale(${p})`, transformOrigin: 'left', letterSpacing: -20}}>{v}</div>
         <Rise delay={14} style={{fontSize: 100, fontWeight: 800, color: light ? '#1B2550' : 'white', lineHeight: 1.1}}>{label}</Rise>

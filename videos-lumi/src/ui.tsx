@@ -8,6 +8,7 @@ import {
   useVideoConfig,
 } from 'remotion';
 import {C, FONT} from './theme';
+import {Sfx} from './sfx';
 
 export const clamp = {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'} as const;
 
@@ -18,8 +19,9 @@ export const usePop = (delay: number, damping = 14) => {
 };
 
 /** Fondo azul noche con puntos y brillo, como el feed de Advance. */
-export const Bg: React.FC<{light?: boolean; children?: React.ReactNode}> = ({
+export const Bg: React.FC<{light?: boolean; quiet?: boolean; children?: React.ReactNode}> = ({
   light,
+  quiet,
   children,
 }) => {
   const frame = useCurrentFrame();
@@ -42,6 +44,7 @@ export const Bg: React.FC<{light?: boolean; children?: React.ReactNode}> = ({
         }}
       />
       {children}
+      {quiet ? null : <Sfx name="whoosh" volume={0.45} />}
     </AbsoluteFill>
   );
 };
@@ -211,6 +214,7 @@ export const Bubble: React.FC<{
         }}
       >
         {text}
+        <Sfx name={out ? 'send' : 'pop'} at={delay} volume={0.7} />
         {time ? (
           <div style={{fontSize: 22, opacity: 0.7, textAlign: 'right', marginTop: 6}}>
             {time} {out ? '✓✓' : ''}
@@ -278,6 +282,7 @@ export const CTA: React.FC<{line1: string; line2: string; sub?: string}> = ({lin
         >
           ✓ Probar Lumi gratis
         </div>
+        <Sfx name="success" at={22} volume={0.55} />
         <div style={{marginTop: 36, fontSize: 36, color: '#55618A', opacity: interpolate(frame, [30, 45], [0, 1], clamp)}}>
           {sub ?? 'La demo es hablar con ella. Link en la bio.'}
         </div>

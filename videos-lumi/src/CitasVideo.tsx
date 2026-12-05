@@ -4,6 +4,7 @@ import {TransitionSeries, linearTiming} from '@remotion/transitions';
 import {fade} from '@remotion/transitions/fade';
 import {C} from './theme';
 import {Bg, Brand, CTA, Kicker, Rise, clamp, usePop} from './ui';
+import {Sfx} from './sfx';
 
 const Antes: React.FC = () => {
   const frame = useCurrentFrame();
@@ -39,6 +40,8 @@ const Barras: React.FC = () => {
   return (
     <Bg>
       <AbsoluteFill style={{padding: '220px 90px'}}>
+        <Sfx name="conteo" at={20} volume={0.6} />
+        <Sfx name="success" at={85} volume={0.6} />
         <Kicker>RESULTADOS REALES</Kicker>
         <Rise delay={3} style={{fontSize: 80, fontWeight: 700, color: 'white', marginTop: 30}}>Primer mes con Lumi:</Rise>
         <div style={{display: 'flex', alignItems: 'flex-end', justifyContent: 'center', gap: 120, height: 800, marginTop: 40}}>

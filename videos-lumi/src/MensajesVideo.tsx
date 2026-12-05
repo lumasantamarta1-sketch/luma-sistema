@@ -4,6 +4,7 @@ import {TransitionSeries, linearTiming} from '@remotion/transitions';
 import {fade} from '@remotion/transitions/fade';
 import {C} from './theme';
 import {Bg, Brand, CTA, Kicker, LumiOrb, Rise, clamp, usePop} from './ui';
+import {Sfx} from './sfx';
 
 const PREVIEWS = [
   '¿Tienen disponible?',
@@ -21,7 +22,9 @@ const Contador: React.FC = () => {
   const n = Math.round(interpolate(frame, [0, 70], [0, 47], {...clamp, easing: (t) => 1 - Math.pow(1 - t, 3)}));
   const shake = frame > 70 && frame < 80 ? Math.sin(frame * 3) * 8 : 0;
   return (
-    <Bg>
+    <Bg quiet>
+      <Sfx name="conteo" volume={0.6} />
+      {PREVIEWS.map((t, i) => <Sfx key={`s${i}`} name="ding" at={i * 8} volume={0.3} />)}
       {PREVIEWS.map((t, i) => {
         const d = i * 8;
         const p = interpolate(frame - d, [0, 10], [0, 1], clamp);
@@ -78,6 +81,7 @@ const Cien: React.FC = () => {
             </div>
           );
         })}
+        {[20, 36, 52, 68, 84].map((f) => <Sfx key={f} name="send" at={f} volume={0.5} />)}
         <div style={{transform: `scale(${orb})`}}>
           <LumiOrb size={420} />
         </div>
