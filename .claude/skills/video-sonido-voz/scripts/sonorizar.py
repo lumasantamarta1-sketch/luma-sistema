@@ -33,8 +33,9 @@ except ImportError:
 
 SR = 44100
 VOCES_KOKORO = ("em_alex", "em_santa", "ef_dora")  # español: hombre, hombre (Papá Noel), mujer
-ESTILOS = ("alegre", "feria", "navidad", "nochebuena", "emotivo")
-EFECTOS = ("pop", "whoosh", "campana", "ding", "tada", "brillo", "brindis", "aplausos", "fuegos", "cascabeles")
+ESTILOS = ("alegre", "feria", "navidad", "nochebuena", "caribe", "emotivo")
+EFECTOS = ("pop", "whoosh", "campana", "ding", "tada", "brillo", "brindis", "aplausos", "fuegos", "cascabeles",
+           "alarma", "vibrar", "golpe", "boing", "silbato", "puerta", "llaves", "zas", "estrellas")
 
 
 # ---------------------------------------------------------------- audio io
@@ -227,10 +228,10 @@ def cascabel(dur: float = 0.12, semilla: int = 0) -> "np.ndarray":
     return s * np.exp(-t / 0.035)
 
 
-def musica_nochebuena(dur: float) -> "np.ndarray":
+def musica_nochebuena(dur: float, bpm: int = 132, caribe: bool = False) -> "np.ndarray":
     """Fiesta decembrina: marimba con melodía propia, bajo de cumbia, guacharaca,
     cascabeles, palmas y campanas. Composición original, libre de derechos."""
-    bpm, raiz = 132, 62                      # Re mayor
+    raiz = 62                                # Re mayor
     grado = {1: 0, 2: 2, 3: 4, 4: 5, 5: 7, 6: 9, 7: 11, 8: 12, 9: 14}
     acordes = {"I": (0, 4, 7), "IV": (5, 9, 12), "V": (7, 11, 14)}
     prog = ["I", "IV", "V", "I", "I", "IV", "V", "I"]
@@ -249,7 +250,8 @@ def musica_nochebuena(dur: float) -> "np.ndarray":
             if g:
                 largo = next((j for j in range(k + 1, 8) if fila[j]), 8) - k
                 poner(pista, marimba(nota(raiz + 12 + grado[g]), max(0.35, largo * ocho * 1.2)), t0 + k * ocho, 0.30)
-                poner(pista, campana(nota(raiz + 24 + grado[g]), 0.6), t0 + k * ocho, 0.035)
+                if not caribe:
+                    poner(pista, campana(nota(raiz + 24 + grado[g]), 0.6), t0 + k * ocho, 0.035)
         for b in range(4):                    # bajo de cumbia: tónica y quinta
             tb = t0 + b * beat
             poner(pista, pulsado(nota(raiz - 24 + ac[0] + (7 if b % 2 else 0)), beat * 0.8, 0.35), tb, 0.38)
@@ -261,8 +263,17 @@ def musica_nochebuena(dur: float) -> "np.ndarray":
         for k in range(16):                   # guacharaca
             acento = 0.16 if k % 4 in (0, 2) else 0.07
             poner(pista, ruido(0.07, 0.02, True, 900 + c * 16 + k), t0 + k * beat / 4, acento)
-        for k in range(8):                    # cascabeles
-            poner(pista, cascabel(0.12, 300 + c * 8 + k), t0 + k * ocho, 0.10 if k % 2 else 0.16)
+        if caribe:                            # tambora y maracas, metales en el remate de cada 2 compases
+            for k in range(8):
+                if k in (0, 3, 6):
+                    poner(pista, bombo(0.3) * 0.8 + ruido(0.3, 0.03, False, 40 + c * 8 + k) * 0.3, t0 + k * ocho, 0.35)
+                poner(pista, ruido(0.05, 0.012, True, 600 + c * 8 + k), t0 + k * ocho, 0.12)
+            if c % 2 == 1:
+                for k, n in enumerate((ac[0] + 12, ac[1] + 12, ac[2] + 12)):
+                    poner(pista, pulsado(nota(raiz + n), 0.22, 0.95), t0 + 3 * beat + k * ocho / 2, 0.22)
+        else:
+            for k in range(8):                # cascabeles
+                poner(pista, cascabel(0.12, 300 + c * 8 + k), t0 + k * ocho, 0.10 if k % 2 else 0.16)
     pista = pista[: int(dur * SR)]
     fi, fo = int(0.15 * SR), int(min(2.0, dur / 4) * SR)
     pista[:fi] *= np.linspace(0, 1, fi)
@@ -273,6 +284,8 @@ def musica_nochebuena(dur: float) -> "np.ndarray":
 def musica(estilo: str, dur: float) -> "np.ndarray":
     if estilo == "nochebuena":
         return musica_nochebuena(dur)
+    if estilo == "caribe":
+        return musica_nochebuena(dur, 142, caribe=True)
     if estilo not in PROG:
         sys.exit(f"Estilo desconocido: {estilo}. Usa: {', '.join(ESTILOS)}")
     grados, bpm, tono = PROG[estilo]
@@ -368,6 +381,41 @@ def efecto(tipo: str) -> "np.ndarray":
         for k in range(14):
             poner(x, cascabel(0.15, 700 + k), k * 0.075, 0.5 * (1 - k / 16))
         return x
+    if tipo == "alarma":                     # despertador de campanita, insistente
+        x = np.zeros(int(1.6 * SR)); n = int(0.05 * SR); t = np.arange(n) / SR
+        golpe = (np.sin(2 * np.pi * 2100 * t) + .6 * np.sin(2 * np.pi * 3150 * t) + .3 * np.sign(np.sin(2 * np.pi * 1050 * t))) * np.exp(-t * 40)
+        for k in range(int(1.5 / 0.05)):
+            poner(x, golpe, k * 0.05, 0.5 if (k // 6) % 2 == 0 else 0.0)
+        return x
+    if tipo == "vibrar":                     # celular vibrando
+        n = int(0.7 * SR); t = np.arange(n) / SR
+        return np.sign(np.sin(2 * np.pi * 170 * t)) * 0.3 * (np.sin(2 * np.pi * 6 * t) > -0.2) * np.minimum(1, (t[-1] - t) / 0.05)
+    if tipo == "golpe":                      # caída al suelo
+        return bombo(0.5) * 1.2 + np.convolve(ruido(0.5, 0.06, False, 3), np.ones(30) / 30, "same") * 1.5
+    if tipo == "boing":
+        n = int(0.6 * SR); t = np.arange(n) / SR
+        f = 220 + 140 * np.sin(2 * np.pi * 9 * t) * np.exp(-t * 4) + 120 * t
+        return np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t * 4) * 0.8
+    if tipo == "silbato":                    # silbato de émbolo, bajando (momento torpe)
+        n = int(0.8 * SR); t = np.arange(n) / SR
+        f = 1800 - 1300 * (t / t[-1]) + 25 * np.sin(2 * np.pi * 6 * t)
+        return np.sin(2 * np.pi * np.cumsum(f) / SR) * np.minimum(1, t / 0.03) * np.minimum(1, (t[-1] - t) / 0.1) * 0.45
+    if tipo == "puerta":                     # portazo
+        return bombo(0.4) + np.convolve(ruido(0.4, 0.08, False, 9), np.ones(8) / 8, "same") * 1.2
+    if tipo == "llaves":
+        x = np.zeros(int(0.8 * SR))
+        for k in range(7):
+            poner(x, cascabel(0.2, 50 + k) * 1.2, k * 0.06 + (0.02 if k % 2 else 0), 0.6)
+        return x
+    if tipo == "zas":                        # latigazo rápido de transición
+        n = int(0.25 * SR); t = np.arange(n) / SR
+        r = np.diff(np.random.default_rng(3).uniform(-1, 1, n), prepend=0)
+        return r * np.sin(np.pi * t / t[-1]) ** 3 * 1.4
+    if tipo == "estrellas":                  # pajaritos/estrellas tras el golpe
+        x = np.zeros(int(1.0 * SR))
+        for k, n in enumerate([96, 100, 103, 100, 96, 100]):
+            poner(x, campana(nota(n), 0.3), k * 0.12, 0.25)
+        return x
     sys.exit(f"Efecto desconocido: {tipo}. Usa: {', '.join(EFECTOS)}")
 
 
@@ -417,7 +465,9 @@ def mezclar(guion: dict, video: Path, salida: Path) -> None:
                     x[-fo:] *= np.linspace(1, 0, fo)
             else:
                 x = musica(m.get("estilo", "alegre"), dur)
-            pista_mus[: len(x)] = x * float(m.get("volumen", 0.35))
+            ini = int(float(m.get("inicio", 0)) * SR)   # segundo en que entra la música
+            x = x[: max(0, n - ini)]
+            pista_mus[ini: ini + len(x)] = x * float(m.get("volumen", 0.35))
             # baja la música mientras habla la voz (ducking)
             hablando = suavizar((np.abs(pista_voz) > 0.02).astype(float), 0.25)
             hablando = np.clip(suavizar(hablando * 3, 0.3), 0, 1)

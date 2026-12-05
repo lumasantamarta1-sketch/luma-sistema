@@ -57,11 +57,15 @@ opción gratuita es que grabe su propia voz: ver «Audio propio» abajo.
   (campanas y cascabeles, tranquila), `nochebuena` (fiesta decembrina de 132 bpm:
   marimba, bajo de cumbia, guacharaca, cascabeles y palmas; la familia celebrando),
   `emotivo` (lento, piano y colchón, sin batería).
+  `caribe` (142 bpm: marimba, bajo de cumbia, tambora, maracas y metales; para ferias y humor costeño).
+  `"inicio"` retrasa la entrada de la música (p. ej. después de un despertador).
   O `{"archivo": "cancion.mp3", "volumen": 0.4}` para usar un audio que suba el usuario.
   La música baja sola mientras habla la voz (`bajar_con_voz`, 0–1).
 - `efectos.tipo`: `pop`, `whoosh` (transiciones), `campana`, `ding`, `tada`
   (aparición del título o cierre), `brillo`, `brindis` (copas), `aplausos`,
   `fuegos` (pólvora), `cascabeles`.
+  Comedia: `alarma` (despertador), `vibrar` (celular), `golpe` (caída), `boing`, `silbato`
+  (momento torpe), `puerta` (portazo), `llaves`, `zas` (corte rápido), `estrellas` (mareo).
 - Si el usuario no quiere voz, deja `"lineas": []`, sube la música (0.75) y usa
   `"bajar_con_voz": 0`. A LUMA no le gustaron las voces sintéticas para Navidad:
   pregunta antes de ponerle voz a un video.
