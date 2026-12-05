@@ -50,7 +50,7 @@ const Presentacion: React.FC = () => {
         <div style={{fontSize: 30, letterSpacing: 6, color: C.blue, fontWeight: 600, marginTop: 30, opacity: interpolate(frame, [10, 20], [0, 1], clamp)}}>
           ASISTENTE DE IA · WHATSAPP
         </div>
-        <Rise delay={14} style={{fontSize: 112, fontWeight: 800, color: '#1B2550', marginTop: 10}}>Hola, soy Lumi.</Rise>
+        <Rise delay={14} style={{fontSize: 116, fontWeight: 800, color: '#1B2550', marginTop: 10, whiteSpace: 'nowrap', letterSpacing: -2}}>Hola, soy Lumi.</Rise>
         <Rise delay={34} stagger={2} style={{fontSize: 48, color: '#55618A', lineHeight: 1.35, marginTop: 20}}>
           Tu empleada que nunca duerme, nunca se enferma y nunca renuncia.
         </Rise>

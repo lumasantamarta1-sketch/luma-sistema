@@ -46,63 +46,109 @@ export const Bg: React.FC<{light?: boolean; children?: React.ReactNode}> = ({
   );
 };
 
-/** La esfera de Lumi: bola de energía azul con carita sonriente. */
-export const LumiOrb: React.FC<{size: number; style?: React.CSSProperties}> = ({
-  size,
-  style,
-}) => {
-  const frame = useCurrentFrame();
-  const breathe = 1 + Math.sin(frame / 12) * 0.025;
-  const blink = frame % 90 > 84 ? 0.15 : 1;
-  const bolts = new Array(7).fill(0).map((_, i) => {
-    const seed = Math.floor(frame / 4) + i * 13;
-    const a0 = random(`a${seed}`) * Math.PI * 2;
-    let d = '';
-    let r = 20 + random(`r${seed}`) * 10;
-    let a = a0;
-    for (let k = 0; k < 6; k++) {
-      const x = 100 + Math.cos(a) * r;
-      const y = 100 + Math.sin(a) * r;
-      d += `${k === 0 ? 'M' : 'L'}${x.toFixed(1)} ${y.toFixed(1)} `;
-      r += 9 + random(`s${seed}${k}`) * 6;
-      a += (random(`t${seed}${k}`) - 0.5) * 0.9;
+/** La esfera de Lumi: esfera de plasma oscura con rayos azules y dorados, borde brillante y carita. */
+const bolt = (seed: string, a0: number, span: number, r0: number, jitter: number) => {
+  // Rayo principal que corre cerca del borde, con ramas hacia adentro.
+  const steps = 14;
+  const pts: [number, number][] = [];
+  for (let k = 0; k <= steps; k++) {
+    const a = a0 + (span * k) / steps;
+    const r = r0 - Math.sin(k / 2 + random(`${seed}w`) * 6) * 4 - random(`${seed}r${k}`) * 3 + (random(`${seed}j${k}${jitter}`) - 0.5) * 1.6;
+    pts.push([100 + Math.cos(a) * r, 100 + Math.sin(a) * r]);
+  }
+  let d = `M${pts[0][0].toFixed(1)} ${pts[0][1].toFixed(1)}`;
+  for (let k = 1; k < pts.length - 1; k++) {
+    const mx = (pts[k][0] + pts[k + 1][0]) / 2;
+    const my = (pts[k][1] + pts[k + 1][1]) / 2;
+    d += ` Q${pts[k][0].toFixed(1)} ${pts[k][1].toFixed(1)} ${mx.toFixed(1)} ${my.toFixed(1)}`;
+  }
+  pts.forEach((p, k) => {
+    if (k % 3 === 1 && random(`${seed}b${k}`) > 0.4) {
+      const ang = Math.atan2(p[1] - 100, p[0] - 100) + Math.PI + (random(`${seed}ba${k}`) - 0.5) * 1.6;
+      const len = 6 + random(`${seed}bl${k}`) * 12;
+      const mx = p[0] + Math.cos(ang) * len * 0.5 + (random(`${seed}bm${k}${jitter}`) - 0.5) * 3;
+      const my = p[1] + Math.sin(ang) * len * 0.5 + (random(`${seed}bn${k}${jitter}`) - 0.5) * 3;
+      d += ` M${p[0].toFixed(1)} ${p[1].toFixed(1)} L${mx.toFixed(1)} ${my.toFixed(1)} L${(p[0] + Math.cos(ang) * len).toFixed(1)} ${(p[1] + Math.sin(ang) * len).toFixed(1)}`;
     }
-    return <path key={i} d={d} stroke={i % 2 ? C.orange : '#BFE6FF'} strokeWidth={1.4} fill="none" opacity={0.85} />;
   });
+  return d;
+};
+
+const BLUE_BOLTS = [
+  [-1.9, 1.1, 69], [-0.6, 1.0, 68], [0.5, 0.9, 69], [1.3, 1.2, 68], [2.4, 1.0, 69], [3.2, 0.9, 67],
+  [-1.2, 0.8, 60], [1.9, 0.9, 59], [0.1, 0.7, 61], [2.8, 0.8, 58], [-2.6, 0.7, 62],
+];
+const GOLD_BOLTS = [
+  [3.4, 0.85, 63], [3.1, 0.5, 57], [0.1, 0.7, 62], [0.5, 0.4, 56],
+];
+
+export const LumiOrb: React.FC<{size: number; style?: React.CSSProperties}> = ({size, style}) => {
+  const frame = useCurrentFrame();
+  const breathe = 1 + Math.sin(frame / 14) * 0.02;
+  const blink = frame % 96 > 90 ? 0.12 : 1;
+  const j = Math.floor(frame / 3);
+  const rot = frame * 0.004;
+  const flicker = (i: number) => 0.55 + 0.45 * Math.abs(Math.sin(frame / 5 + i * 1.7));
+  const eye = (cx: number, cy: number) =>
+    `M${cx - 11} ${cy + 6} C${cx - 12} ${cy - 13} ${cx + 12} ${cy - 13} ${cx + 11} ${cy + 6} Q${cx} ${cy + 1} ${cx - 11} ${cy + 6} Z`;
   return (
     <div style={{width: size, height: size, transform: `scale(${breathe})`, ...style}}>
       <svg viewBox="0 0 200 200" width={size} height={size} style={{overflow: 'visible'}}>
         <defs>
-          <radialGradient id="core" cx="45%" cy="40%" r="60%">
-            <stop offset="0%" stopColor="#E9F7FF" />
-            <stop offset="35%" stopColor="#7FD3FF" />
-            <stop offset="75%" stopColor="#2A63E8" />
-            <stop offset="100%" stopColor="#0B2A85" />
+          <radialGradient id="lumiCore" cx="50%" cy="48%" r="50%">
+            <stop offset="0%" stopColor="#0A1532" />
+            <stop offset="45%" stopColor="#10285C" />
+            <stop offset="75%" stopColor="#2A5DB0" />
+            <stop offset="92%" stopColor="#7DB8F0" />
+            <stop offset="100%" stopColor="#D8EEFF" />
           </radialGradient>
-          <radialGradient id="halo" cx="50%" cy="50%" r="50%">
-            <stop offset="55%" stopColor="rgba(90,200,255,0.55)" />
-            <stop offset="100%" stopColor="rgba(90,200,255,0)" />
+          <radialGradient id="lumiHalo" cx="50%" cy="50%" r="50%">
+            <stop offset="62%" stopColor="rgba(190,225,255,0.9)" />
+            <stop offset="75%" stopColor="rgba(150,205,255,0.35)" />
+            <stop offset="100%" stopColor="rgba(150,205,255,0)" />
           </radialGradient>
-          <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
-            <feGaussianBlur stdDeviation="2.4" result="b" />
+          <linearGradient id="lumiEye" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#F2FBFF" />
+            <stop offset="100%" stopColor="#A8DDFF" />
+          </linearGradient>
+          <filter id="lumiGlow" x="-50%" y="-50%" width="200%" height="200%">
+            <feGaussianBlur stdDeviation="1.6" result="b" />
             <feMerge>
+              <feMergeNode in="b" />
               <feMergeNode in="b" />
               <feMergeNode in="SourceGraphic" />
             </feMerge>
           </filter>
-          <clipPath id="ball">
+          <filter id="lumiSoft" x="-50%" y="-50%" width="200%" height="200%">
+            <feGaussianBlur stdDeviation="3" />
+          </filter>
+          <clipPath id="lumiBall">
             <circle cx="100" cy="100" r="72" />
           </clipPath>
         </defs>
-        <circle cx="100" cy="100" r="100" fill="url(#halo)" />
-        <circle cx="100" cy="100" r="72" fill="url(#core)" />
-        <g clipPath="url(#ball)" filter="url(#glow)">{bolts}</g>
-        <circle cx="100" cy="100" r="72" fill="none" stroke="rgba(200,235,255,0.8)" strokeWidth="2" />
-        <ellipse cx="78" cy="68" rx="20" ry="10" fill="rgba(255,255,255,0.35)" transform="rotate(-25 78 68)" />
-        <g filter="url(#glow)" stroke="#FFFFFF" strokeWidth="6" strokeLinecap="round" fill="none">
-          <path d={`M72 ${92 - 6 * blink} Q80 ${92 - 14 * blink} 88 ${92 - 6 * blink}`} />
-          <path d={`M112 ${92 - 6 * blink} Q120 ${92 - 14 * blink} 128 ${92 - 6 * blink}`} />
-          <path d="M82 114 Q100 130 118 114" />
+        <circle cx="100" cy="100" r="96" fill="url(#lumiHalo)" />
+        <circle cx="100" cy="100" r="72" fill="url(#lumiCore)" />
+        <g clipPath="url(#lumiBall)">
+          <g transform={`rotate(${rot * 57} 100 100)`} filter="url(#lumiGlow)" fill="none" strokeLinecap="round" strokeLinejoin="round">
+            {BLUE_BOLTS.map(([a, sp, r], i) => (
+              <path key={`b${i}`} d={bolt(`B${i}`, a, sp, r, j)} stroke="#BFE4FF" strokeWidth={0.6} opacity={flicker(i)} />
+            ))}
+            {GOLD_BOLTS.map(([a, sp, r], i) => (
+              <path key={`g${i}`} d={bolt(`G${i}`, a, sp, r, j)} stroke="#FFD27A" strokeWidth={0.75} opacity={flicker(i + 5)} />
+            ))}
+          </g>
+          {new Array(14).fill(0).map((_, i) => (
+            <circle key={i} cx={60 + random(`p${i}`) * 80} cy={60 + random(`q${i}`) * 80} r={0.5} fill="#CFEAFF" opacity={flicker(i) * 0.7} />
+          ))}
+        </g>
+        <circle cx="100" cy="100" r="71" fill="none" stroke="#EAF6FF" strokeWidth="5" filter="url(#lumiSoft)" opacity="0.9" />
+        <circle cx="100" cy="100" r="72" fill="none" stroke="#F4FAFF" strokeWidth="1.6" />
+        <g filter="url(#lumiGlow)" fill="url(#lumiEye)">
+          <g transform={`translate(0 ${88 * (1 - blink)}) scale(1 ${blink})`}>
+            <path d={eye(74, 88)} />
+            <path d={eye(124, 88)} />
+          </g>
+          <path d="M89 108 Q99 114 109 108 Q108 116 99 116.5 Q90 116 89 108 Z" />
         </g>
       </svg>
     </div>
