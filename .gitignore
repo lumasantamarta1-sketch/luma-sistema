@@ -45,3 +45,4 @@ next-env.d.ts
 
 # netlify (estado local del enlace con el sitio)
 .netlify
+__pycache__/
