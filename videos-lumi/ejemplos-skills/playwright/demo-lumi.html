@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><title>Lumi · demo</title>
+<style>
+  *{box-sizing:border-box} body{margin:0;font-family:Inter,system-ui,sans-serif;background:linear-gradient(170deg,#071233,#0B1D52 60%,#040A1F);color:#fff;height:100vh;display:flex;flex-direction:column}
+  header{padding:28px 24px 18px;display:flex;align-items:center;gap:14px;border-bottom:1px solid rgba(120,160,255,.2)}
+  .orb{width:58px;height:58px;border-radius:50%;background:radial-gradient(circle at 50% 48%,#0A1532 0%,#10285C 45%,#2A5DB0 75%,#7DB8F0 92%,#D8EEFF);box-shadow:0 0 24px rgba(150,205,255,.7);position:relative}
+  .orb:before,.orb:after{content:"";position:absolute;top:21px;width:12px;height:8px;border-radius:12px 12px 2px 2px;background:#E8F7FF}
+  .orb:before{left:14px}.orb:after{right:14px}
+  h1{margin:0;font-size:24px} .on{color:#3BE07A;font-size:14px}
+  #chat{flex:1;padding:20px;display:flex;flex-direction:column;gap:12px;overflow:auto}
+  .m{max-width:78%;padding:14px 18px;border-radius:22px;font-size:18px;line-height:1.35;animation:pop .25s ease-out}
+  .in{align-self:flex-end;background:#2F5BFF;border-bottom-right-radius:6px}
+  .out{align-self:flex-start;background:#1A2B5E;border-bottom-left-radius:6px}
+  .typing{align-self:flex-start;background:#1A2B5E;border-radius:22px;padding:14px 18px;display:flex;gap:6px}
+  .typing i{width:9px;height:9px;border-radius:50%;background:#9DB0E0;animation:b 1s infinite}
+  .typing i:nth-child(2){animation-delay:.15s}.typing i:nth-child(3){animation-delay:.3s}
+  @keyframes b{50%{opacity:.3;transform:translateY(-3px)}} @keyframes pop{from{transform:scale(.85);opacity:0}}
+  .chips{display:flex;gap:8px;flex-wrap:wrap;padding:0 20px 10px}
+  .chip{border:1px solid #5AC8FF;color:#5AC8FF;border-radius:99px;padding:8px 14px;font-size:15px;background:none}
+  form{display:flex;gap:10px;padding:14px 16px 26px}
+  input{flex:1;border-radius:99px;border:1px solid rgba(120,160,255,.35);background:rgba(255,255,255,.06);color:#fff;font-size:18px;padding:14px 18px;outline:none}
+  button.send{width:52px;height:52px;border-radius:50%;border:0;background:#2F5BFF;color:#fff;font-size:22px}
+</style></head>
+<body>
+<header><div class="orb"></div><div><h1>Lumi</h1><div class="on">● en línea · responde al instante</div></div></header>
+<div id="chat"><div class="m out">¡Hola! Soy Lumi, la asistente de <b>Salón Bella</b> 💇‍♀️ ¿En qué te ayudo?</div></div>
+<div class="chips"><button class="chip">Precios</button><button class="chip">Agendar cita</button><button class="chip">Horarios</button></div>
+<form id="f"><input id="t" placeholder="Escribe un mensaje…" autocomplete="off"><button class="send">➤</button></form>
+<script>
+// Respuestas de ejemplo (simuladas para la demo).
+const R = [
+  [/alisado|precio|cu[aá]nto/i, "El alisado cuesta <b>$180.000</b> con producto incluido ✨ ¿Te agendo una cita?"],
+  [/s[ií]|agenda|cita|ma[ñn]ana/i, "Tengo mañana a las <b>10 a.m.</b> o <b>3 p.m.</b> ¿Cuál te sirve?"],
+  [/10|3|diez|tres/i, "✅ ¡Listo! Quedaste agendada mañana. Te mando un recordatorio una hora antes 💙"],
+];
+const chat = document.getElementById('chat'), t = document.getElementById('t');
+function add(cls, html){ const d=document.createElement('div'); d.className='m '+cls; d.innerHTML=html; chat.appendChild(d); chat.scrollTop=1e9; return d; }
+function reply(q){ const ty=document.createElement('div'); ty.className='typing'; ty.innerHTML='<i></i><i></i><i></i>'; chat.appendChild(ty); chat.scrollTop=1e9;
+  setTimeout(()=>{ ty.remove(); const r=R.find(([re])=>re.test(q)); add('out', r? r[1] : '¡Claro! Cuéntame un poco más 😊'); }, 900); }
+document.getElementById('f').onsubmit = e => { e.preventDefault(); const q=t.value.trim(); if(!q) return; add('in', q); t.value=''; reply(q); };
+document.querySelectorAll('.chip').forEach(c=>c.onclick=()=>{ t.value=c.textContent; document.getElementById('f').requestSubmit(); });
+</script></body></html>

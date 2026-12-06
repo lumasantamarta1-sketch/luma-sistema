@@ -3,6 +3,10 @@ import {Composition, Folder} from 'remotion';
 import './theme';
 import {conMusica} from './sfx';
 import {ComercialAdvance} from './comercial/Comercial';
+import {GifHola} from './ejemplos/GifHola';
+import {DemoVenta} from './ejemplos/DemoVenta';
+import {Documental, DOC_DUR} from './ejemplos/Documental';
+import {Transiciones, TRANSICIONES_DUR} from './ejemplos/Transiciones';
 import {NocheVideo} from './NocheVideo';
 import {MensajesVideo} from './MensajesVideo';
 import {CuentaVideo} from './CuentaVideo';
@@ -27,6 +31,12 @@ const NocheVideoM = conMusica(NocheVideo);
 // Duraciones = suma de escenas - transiciones.
 export const RemotionRoot: React.FC = () => (
   <>
+  <Folder name="Ejemplos-skills">
+    <Composition id="Toolkit-Transiciones" component={Transiciones} durationInFrames={TRANSICIONES_DUR} fps={30} width={1080} height={1920} />
+    <Composition id="Parodia-Documental" component={Documental} durationInFrames={DOC_DUR} fps={30} width={1080} height={1920} />
+    <Composition id="Demo-VentaRapida" component={DemoVenta} durationInFrames={390} fps={30} width={1080} height={1920} />
+    <Composition id="Lumi-GifHola" component={GifHola} durationInFrames={60} fps={30} width={480} height={480} />
+  </Folder>
   <Folder name="Advance">
     <Composition id="Advance-Comercial" component={ComercialAdvance} durationInFrames={600} fps={30} width={1080} height={1920} />
   </Folder>

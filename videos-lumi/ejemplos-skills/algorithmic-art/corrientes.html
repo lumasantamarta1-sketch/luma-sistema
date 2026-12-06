@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><script src="p5.min.js"></script>
+<style>html,body{margin:0;background:#03040C;overflow:hidden}</style></head>
+<body><script>
+// Corrientes Atendidas — p5.js, semilla fija, render cuadro a cuadro determinista.
+const P = {seed: 2611, particles: 2600, gravity: 0.55, swirl: 0.9, noiseScale: 0.0016};
+const W = 1080, H = 1920, CX = W / 2, CY = H * 0.46, CORE = 120;
+let ps = [];
+function setup() {
+  pixelDensity(1);
+  createCanvas(W, H);
+  randomSeed(P.seed); noiseSeed(P.seed);
+  background(3, 4, 12);
+  for (let i = 0; i < P.particles; i++) ps.push(spawn(true));
+  noLoop();
+}
+function spawn(init) {
+  const edge = floor(random(4));
+  let x = edge === 0 ? random(W) : edge === 1 ? W + 5 : edge === 2 ? random(W) : -5;
+  let y = edge === 0 ? -5 : edge === 1 ? random(H) : edge === 2 ? H + 5 : random(H);
+  if (init) { x = random(W); y = random(H); }
+  return {x, y, px: x, py: y, done: false, life: 0, hue: random(), spd: random(1.4, 3.2)};
+}
+function step(t) {
+  noStroke(); fill(3, 4, 12, 22); rect(0, 0, W, H);
+  // halo del núcleo
+  const g = drawingContext.createRadialGradient(CX, CY, CORE * 0.7, CX, CY, CORE * 4);
+  g.addColorStop(0, 'rgba(91,227,255,0.06)'); g.addColorStop(1, 'rgba(91,227,255,0)');
+  drawingContext.fillStyle = g; drawingContext.fillRect(0, 0, W, H);
+  strokeWeight(1.6);
+  for (const p of ps) {
+    const dx = CX - p.x, dy = CY - p.y, d = sqrt(dx * dx + dy * dy) + 0.001;
+    let a = noise(p.x * P.noiseScale, p.y * P.noiseScale, t * 0.004) * TWO_PI * 2.2;
+    let vx = cos(a), vy = sin(a);
+    if (!p.done) {
+      const g = P.gravity * min(1, 260 / d);
+      vx += (dx / d) * g * 1.6 + (-dy / d) * P.swirl * 0.35;
+      vy += (dy / d) * g * 1.6 + (dx / d) * P.swirl * 0.35;
+      if (d < CORE) { p.done = true; p.orb = d; p.ang = atan2(-dy, -dx); }
+    } else {
+      // respondida: órbita ordenada que se expande lentamente
+      p.orb += 0.9; p.ang += (2.6 / p.orb) * (p.hue > 0.5 ? 1 : -1) * 1.4;
+      const tx = CX + cos(p.ang) * p.orb, ty = CY + sin(p.ang) * p.orb * 1.05;
+      vx = (tx - p.x) * 0.5; vy = (ty - p.y) * 0.5;
+    }
+    const m = sqrt(vx * vx + vy * vy) + 0.0001;
+    const s = p.done ? 1 : p.spd / m;
+    p.px = p.x; p.py = p.y; p.x += vx * s; p.y += vy * s; p.life++;
+    if (p.done) stroke(lerp(91, 230, p.hue * 0.4), lerp(227, 250, p.hue * 0.3), 255, 150);
+    else stroke(255, 150 + p.hue * 70, 60 + p.hue * 40, 120);
+    line(p.px, p.py, p.x, p.y);
+    if (p.x < -40 || p.x > W + 40 || p.y < -40 || p.y > H + 40 || (p.done && p.orb > 900)) Object.assign(p, spawn(false));
+  }
+  // núcleo
+  noStroke();
+  fill(10, 22, 52); circle(CX, CY, CORE * 1.55);
+  stroke(234, 246, 255); strokeWeight(4); noFill(); circle(CX, CY, CORE * 1.55);
+}
+window.renderFrame = (t) => { step(t); return document.querySelector('canvas').toDataURL('image/jpeg', 0.92); };
+</script></body></html>
