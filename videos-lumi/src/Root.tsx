@@ -5,6 +5,7 @@ import {conMusica} from './sfx';
 import {ComercialAdvance} from './comercial/Comercial';
 import {GifHola} from './ejemplos/GifHola';
 import {DemoVenta} from './ejemplos/DemoVenta';
+import {Historia, HISTORIA_DUR} from './historia/Historia';
 import {Documental, DOC_DUR} from './ejemplos/Documental';
 import {Transiciones, TRANSICIONES_DUR} from './ejemplos/Transiciones';
 import {NocheVideo} from './NocheVideo';
@@ -36,6 +37,9 @@ export const RemotionRoot: React.FC = () => (
     <Composition id="Parodia-Documental" component={Documental} durationInFrames={DOC_DUR} fps={30} width={1080} height={1920} />
     <Composition id="Demo-VentaRapida" component={DemoVenta} durationInFrames={390} fps={30} width={1080} height={1920} />
     <Composition id="Lumi-GifHola" component={GifHola} durationInFrames={60} fps={30} width={480} height={480} />
+  </Folder>
+  <Folder name="Historias">
+    <Composition id="Historia-Marcela" component={Historia} durationInFrames={HISTORIA_DUR} fps={30} width={1080} height={1920} defaultProps={{voz: undefined as string | undefined}} />
   </Folder>
   <Folder name="Advance">
     <Composition id="Advance-Comercial" component={ComercialAdvance} durationInFrames={600} fps={30} width={1080} height={1920} />
