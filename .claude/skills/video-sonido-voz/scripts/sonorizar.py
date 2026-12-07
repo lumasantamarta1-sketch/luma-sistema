@@ -33,9 +33,10 @@ except ImportError:
 
 SR = 44100
 VOCES_KOKORO = ("em_alex", "em_santa", "ef_dora")  # español: hombre, hombre (Papá Noel), mujer
-ESTILOS = ("alegre", "feria", "navidad", "nochebuena", "caribe", "emotivo")
+ESTILOS = ("alegre", "feria", "navidad", "nochebuena", "caribe", "emotivo", "documental")
 EFECTOS = ("pop", "whoosh", "campana", "ding", "tada", "brillo", "brindis", "aplausos", "fuegos", "cascabeles",
-           "alarma", "vibrar", "golpe", "boing", "silbato", "puerta", "llaves", "zas", "estrellas")
+           "alarma", "vibrar", "golpe", "boing", "silbato", "puerta", "llaves", "zas", "estrellas",
+           "boom", "riser", "impacto", "retumbo")
 
 
 # ---------------------------------------------------------------- audio io
@@ -281,7 +282,26 @@ def musica_nochebuena(dur: float, bpm: int = 132, caribe: bool = False) -> "np.n
     return pista / (np.max(np.abs(pista)) + 1e-9) * 0.8
 
 
+def musica_documental(dur: float) -> "np.ndarray":
+    """Fondo de documental/dato curioso: dron grave oscuro, pulso de sub y brillo lejano."""
+    n = int((dur + 3) * SR); t = np.arange(n) / SR
+    raices = [nota(38), nota(38), nota(34), nota(36)]          # Re, Re, Sib, Do (graves)
+    seg = 4.0
+    f = np.array([raices[int(x // seg) % 4] for x in t])
+    fase = 2 * np.pi * np.cumsum(f) / SR
+    dron = (np.sin(fase) + .5 * np.sin(fase * 1.5) + .35 * np.sin(fase * 2.003) + .2 * np.sin(fase * 0.5)) * (0.75 + 0.25 * np.sin(2 * np.pi * t / 8))
+    aire = np.convolve(np.random.default_rng(31).uniform(-1, 1, n), np.ones(400) / 400, "same") * 6 * (0.6 + 0.4 * np.sin(2 * np.pi * t / 5.3))
+    pista = dron * 0.22 + aire * 0.25
+    for k in range(int(dur / 1.0) + 2):                          # pulso tipo latido cada segundo
+        poner(pista, bombo(0.5) * 0.9, k * 1.0, 0.5)
+        poner(pista, bombo(0.4) * 0.6, k * 1.0 + 0.24, 0.3)
+    for k in range(int(dur / 2.0) + 1):                          # destellos agudos lejanos
+        poner(pista, campana(nota([86, 81, 84, 79][k % 4]), 2.5), k * 2.0 + 1.0, 0.035)
+    return pista
+
 def musica(estilo: str, dur: float) -> "np.ndarray":
+    if estilo == "documental":
+        return musica_documental(dur)
     if estilo == "nochebuena":
         return musica_nochebuena(dur)
     if estilo == "caribe":
@@ -407,6 +427,27 @@ def efecto(tipo: str) -> "np.ndarray":
         for k in range(7):
             poner(x, cascabel(0.2, 50 + k) * 1.2, k * 0.06 + (0.02 if k % 2 else 0), 0.6)
         return x
+    if tipo == "boom":                       # golpe cinematográfico grave con cola
+        n = int(2.2 * SR); t = np.arange(n) / SR
+        f = 32 + 70 * np.exp(-t * 9)
+        sub = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t * 1.6)
+        cola = np.convolve(np.random.default_rng(41).uniform(-1, 1, n), np.ones(220) / 220, "same") * 9 * np.exp(-t * 2.2)
+        return (sub * 1.1 + cola * 0.5) * np.minimum(1, t / 0.004)
+    if tipo == "riser":                      # subida de tensión (1.6 s) que termina en el tiempo indicado + 1.6
+        n = int(1.6 * SR); t = np.arange(n) / SR; k = t / t[-1]
+        tono = np.sin(2 * np.pi * np.cumsum(180 + 900 * k ** 2) / SR) * 0.25
+        r = np.random.default_rng(43).uniform(-1, 1, n); r = r - np.convolve(r, np.ones(20) / 20, "same")
+        return (tono + r * 0.5) * k ** 2.2 * 1.1
+    if tipo == "impacto":                    # boom + golpe metálico para revelar algo
+        x = efecto("boom")
+        n = int(1.5 * SR); t = np.arange(n) / SR
+        metal = sum(a * np.sin(2 * np.pi * fr * t) * np.exp(-t / d) for fr, a, d in ((220, 1, .9), (331, .6, .6), (507, .4, .4), (790, .25, .25)))
+        poner(x, metal * 0.35 * np.minimum(1, t / 0.002), 0)
+        return x
+    if tipo == "retumbo":                    # retumbo grave continuo (2.5 s), como tierra o profundidad
+        n = int(2.5 * SR); t = np.arange(n) / SR
+        r = np.convolve(np.random.default_rng(47).uniform(-1, 1, n), np.ones(900) / 900, "same") * 30
+        return (r + 0.5 * np.sin(2 * np.pi * 40 * t)) * np.sin(np.pi * t / t[-1]) * 0.9
     if tipo == "zas":                        # latigazo rápido de transición
         n = int(0.25 * SR); t = np.arange(n) / SR
         r = np.diff(np.random.default_rng(3).uniform(-1, 1, n), prepend=0)
