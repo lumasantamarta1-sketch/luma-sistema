@@ -151,6 +151,20 @@ def pulir_grabacion(x: "np.ndarray") -> "np.ndarray":
     return y / (np.max(np.abs(y)) + 1e-9) * 0.9
 
 
+def pulir_documental(x: "np.ndarray", limpiar: bool = False) -> "np.ndarray":
+    """Voz estilo documental/dato curioso: seca (sin eco), cálida y oscura, muy comprimida y al frente."""
+    with tempfile.TemporaryDirectory() as d:
+        a, b = Path(d) / "a.wav", Path(d) / "b.wav"
+        escribir_wav(a, x / (np.max(np.abs(x)) + 1e-9) * 0.9)
+        cadena = ("highpass=f=75," + ("afftdn=nf=-28," if limpiar else "") +
+                  "equalizer=f=120:t=q:w=1:g=1.5,equalizer=f=350:t=q:w=1.2:g=-1.5,equalizer=f=800:t=q:w=1:g=2,equalizer=f=2500:t=q:w=1.4:g=3,"
+                  "equalizer=f=7000:t=q:w=1:g=-2,deesser=i=0.4,"
+                  "acompressor=threshold=0.06:ratio=5:attack=3:release=80:makeup=2,alimiter=limit=0.95:attack=2:release=40")
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(a), "-af", cadena, str(b)], check=True)
+        y = leer_audio(b)
+    return y / (np.max(np.abs(y)) + 1e-9) * 0.95
+
+
 # ---------------------------------------------------------------- síntesis
 def nota(n: int) -> float:  # número MIDI -> Hz
     return 440.0 * 2 ** ((n - 69) / 12)
@@ -477,7 +491,8 @@ def mezclar(guion: dict, video: Path, salida: Path) -> None:
         tmp = Path(d)
         fin_anterior = 0.0
         for linea in guion.get("lineas", []):
-            x = pulir_voz(decir(linea["texto"], linea.get("voz", voz), float(linea.get("velocidad", vel)), tmp, float(linea.get("tono", tono))))
+            crudo = decir(linea["texto"], linea.get("voz", voz), float(linea.get("velocidad", vel)), tmp, float(linea.get("tono", tono)))
+            x = pulir_documental(crudo) if voz_cfg.get("estilo") == "documental" else pulir_voz(crudo)
             t = float(linea["t"])
             if t < fin_anterior:
                 print(f"AVISO: la línea en {t}s empieza antes de que termine la anterior ({fin_anterior:.2f}s)")
@@ -487,7 +502,8 @@ def mezclar(guion: dict, video: Path, salida: Path) -> None:
             fin_anterior = t + len(x) / SR
         loc = guion.get("locucion")  # voz grabada por el usuario (nota de voz del celular, etc.)
         if loc:
-            x = pulir_grabacion(leer_audio(Path(loc["archivo"])))
+            x = leer_audio(Path(loc["archivo"]))
+            x = pulir_documental(x, limpiar=True) if loc.get("estilo") == "documental" else pulir_grabacion(x)
             x = x[int(float(loc.get("recorte", 0)) * SR):]
             if float(loc.get("t", 0)) + len(x) / SR > dur:
                 print("AVISO: la locución es más larga que el video y se corta al final")
@@ -513,6 +529,9 @@ def mezclar(guion: dict, video: Path, salida: Path) -> None:
             hablando = suavizar((np.abs(pista_voz) > 0.02).astype(float), 0.25)
             hablando = np.clip(suavizar(hablando * 3, 0.3), 0, 1)
             pista_mus *= 1 - hablando * float(m.get("bajar_con_voz", 0.6))
+            if m.get("solo_con_voz"):   # estilo documental: la música calla en las pausas (silencios dramáticos)
+                bajo_voz = np.clip(suavizar((np.abs(pista_voz) > 0.02).astype(float), 0.12) * 4, 0, 1)
+                pista_mus *= np.clip(suavizar(bajo_voz, 0.08), 0, 1)
 
         mezcla = pista_voz + pista_mus + pista_fx
         wav = tmp / "mezcla.wav"

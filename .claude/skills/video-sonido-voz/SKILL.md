@@ -58,7 +58,7 @@ opción gratuita es que grabe su propia voz: ver «Audio propio» abajo.
   marimba, bajo de cumbia, guacharaca, cascabeles y palmas; la familia celebrando),
   `emotivo` (lento, piano y colchón, sin batería).
   `caribe` (142 bpm: marimba, bajo de cumbia, tambora, maracas y metales; para ferias y humor costeño).
-  `documental` (dron grave oscuro con pulso tipo latido y brillos lejanos; para datos curiosos estilo 3D/documental). Efectos que lo acompañan: `boom` (golpe grave con cola), `riser` (subida de tensión de 1,6 s: ponlo 1,6 s antes del momento clave), `impacto` (boom + golpe metálico para revelar) y `retumbo` (grave continuo de 2,5 s).
+  `documental` (ver receta completa en `ESTILO-DATO-CURIOSO-3D.md`; dron grave oscuro con pulso tipo latido y brillos lejanos; para datos curiosos estilo 3D/documental). Efectos que lo acompañan: `boom` (golpe grave con cola), `riser` (subida de tensión de 1,6 s: ponlo 1,6 s antes del momento clave), `impacto` (boom + golpe metálico para revelar) y `retumbo` (grave continuo de 2,5 s).
   `"inicio"` retrasa la entrada de la música (p. ej. después de un despertador).
   O `{"archivo": "cancion.mp3", "volumen": 0.4}` para usar un audio que suba el usuario.
   La música baja sola mientras habla la voz (`bajar_con_voz`, 0–1).
