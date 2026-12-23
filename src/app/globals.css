@@ -20,6 +20,12 @@
   --font-titulo: "Fredoka", "Nunito", ui-sans-serif, system-ui, sans-serif;
 }
 
+/* Lo que se deja libre abajo: el borde del teléfono y, si la hay, la insignia de Netlify (la mide Marco) */
+:root {
+  --tapado: 0px;
+  --pie: calc(env(safe-area-inset-bottom) + var(--tapado));
+}
+
 html {
   -webkit-text-size-adjust: 100%;
 }

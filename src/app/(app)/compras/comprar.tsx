@@ -438,7 +438,7 @@ function BarraGuardar({ titulo, valor, problema, error, enviando, alGuardar }: {
   titulo: string; valor: string; problema?: string; error: string; enviando: boolean; alGuardar: () => void;
 }) {
   return (
-    <div className="sticky bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-20 flex flex-col gap-2 rounded-2xl border border-borde bg-white/95 p-3 shadow-xl backdrop-blur lg:bottom-4">
+    <div className="sticky bottom-[calc(4.75rem+var(--pie))] z-20 flex flex-col gap-2 rounded-2xl border border-borde bg-white/95 p-3 shadow-xl backdrop-blur lg:bottom-[calc(1rem+var(--pie))]">
       {error && <Aviso>{error}</Aviso>}
       <div className="flex items-center gap-3">
         <div className="min-w-0 flex-1" role="status">

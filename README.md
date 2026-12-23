@@ -122,6 +122,9 @@ hora; el administrador también puede asignar una contraseña temporal desde **U
    `NEXT_PUBLIC_SITE_URL` igual a la dirección que te asigne Netlify.
 4. Publica. Cada cambio aprobado en la rama principal se publica solo (15 créditos por publicación; el plan gratuito
    trae 300 al mes).
+5. En **Project configuration › General › Powered by Netlify badge** apaga la insignia que Netlify pone abajo a la
+   derecha en los sitios gratuitos. Mientras esté encendida, la barra del celular y los botones fijos suben para que no
+   los tape (`--pie` en `globals.css`, medido en `marco.tsx`).
 
 ## Datos de demostración
 

@@ -209,4 +209,30 @@ for (const [ruta, nombre, x] of [["/", "inicio", "Hoy se ha vendido"], ["/compra
 }
 if (!(await texto()).includes("Más opciones")) await falla("el menú del computador debía tener «Más opciones»");
 ok("las cuatro pantallas también en el computador");
+
+// 17. La insignia que Netlify pone abajo a la derecha en los sitios gratuitos no tapa ningún botón
+const insignia = () => p.evaluate(() => {
+  const f = document.createElement("iframe");
+  f.style.cssText = "position:fixed;right:0;bottom:0;width:201px;height:64px;border:0;background:#134;z-index:2147483647";
+  document.body.append(f);
+});
+const tapados = (sel) => p.evaluate((s) => [...document.querySelectorAll(s)].filter((e) => e.getClientRects().length).filter((e) => {
+  const r = e.getBoundingClientRect();
+  return [[r.left + 6, r.top + 6], [r.right - 6, r.bottom - 6], [(r.left + r.right) / 2, (r.top + r.bottom) / 2]]
+    .some(([x, y]) => !e.contains(document.elementFromPoint(x, y)));
+}).map((e) => e.innerText.trim()), sel);
+const revisar = async (donde, sel) => {
+  await insignia();
+  if (!(await tapados(sel)).length) await falla(`${donde}: la prueba debía empezar con botones tapados`);
+  await p.waitForFunction(() => getComputedStyle(document.documentElement).getPropertyValue("--tapado").trim() === "64px", { timeout: 5000 }).catch(() => falla(`${donde}: no se midió la insignia`));
+  const mal = await tapados(sel); if (mal.length) await falla(`${donde}: la insignia tapa ${mal.join(", ")}`);
+  await foto(`insignia-${donde}`);
+  await p.evaluate(() => document.querySelector("body > iframe").remove());
+  await p.waitForFunction(() => getComputedStyle(document.documentElement).getPropertyValue("--tapado").trim() === "0px", { timeout: 5000 }).catch(() => falla(`${donde}: al quitarla debía volver a su sitio`));
+};
+await p.setViewport({ width: 1100, height: 460 }); // bajita, para que «Cobrar» quede pegado abajo
+await tocar("-M-BLA"); await incluye("1 camiseta"); await revisar("computador", "main .sticky button");
+await celular(); await ir("/ventas/nueva"); await tocar("-M-BLA"); await incluye("1 camiseta");
+await revisar("celular", 'nav[aria-label="Accesos rápidos"] > *, main .sticky button');
+ok("la insignia de Netlify no tapa la barra ni «Cobrar»: suben mientras está y bajan cuando se quita");
 await t.terminar();

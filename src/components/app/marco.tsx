@@ -50,6 +50,23 @@ export function Marco({ grupos, nombre, rol, puedeVender, minutosInactividad, ch
     };
   }, [minutosInactividad]);
 
+  // Los sitios gratuitos de Netlify llevan una insignia fija abajo a la derecha (se apaga en su configuración).
+  // Mientras esté, lo que va pegado abajo sube para que no tape ningún botón.
+  const marco = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const raiz = document.documentElement;
+    const medir = () => {
+      if (document.querySelector("dialog[open]")) return; // con una hoja abierta no se ve qué hay detrás
+      const encima = document.elementFromPoint(window.innerWidth - 60, window.innerHeight - 36);
+      const ajena = encima && encima !== raiz && encima !== document.body && !marco.current?.contains(encima);
+      const tapado = ajena ? `${Math.round(Math.min(encima.getBoundingClientRect().height, 64))}px` : "0px";
+      if (raiz.style.getPropertyValue("--tapado") !== tapado) raiz.style.setProperty("--tapado", tapado);
+    };
+    medir();
+    const reloj = setInterval(medir, 500);
+    return () => { clearInterval(reloj); raiz.style.removeProperty("--tapado"); };
+  }, []);
+
   const enlaces = grupos.flatMap((g) => g.items);
   const tiene = (ruta: string) => enlaces.some((i) => i.ruta === ruta);
   const activa = rutaActiva(grupos, actual);
@@ -106,7 +123,7 @@ export function Marco({ grupos, nombre, rol, puedeVender, minutosInactividad, ch
   );
 
   return (
-    <div className="min-h-dvh lg:pl-64 print:pl-0">
+    <div ref={marco} className="min-h-dvh lg:pl-64 print:pl-0">
       {/* Computador: menú lateral fijo */}
       <aside className="fixed inset-y-0 left-0 hidden w-64 flex-col gap-6 overflow-y-auto bg-morado p-4 lg:flex print:hidden">
         {logo}
@@ -122,11 +139,11 @@ export function Marco({ grupos, nombre, rol, puedeVender, minutosInactividad, ch
         <span className="truncate pl-3 text-sm font-semibold text-suave">{nombre}</span>
       </header>
 
-      <main className="mx-auto w-full max-w-6xl px-4 pb-28 pt-5 sm:px-6 lg:pb-10 lg:pt-8 print:max-w-none print:p-0">{children}</main>
+      <main className="mx-auto w-full max-w-6xl px-4 pb-[calc(7rem+var(--pie))] pt-5 sm:px-6 lg:pb-[calc(2.5rem+var(--pie))] lg:pt-8 print:max-w-none print:p-0">{children}</main>
 
       {/* Celular: barra inferior con lo más usado */}
       <nav aria-label="Accesos rápidos"
-           className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-borde bg-white pb-[env(safe-area-inset-bottom)] lg:hidden print:hidden">
+           className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-borde bg-white pb-(--pie) lg:hidden print:hidden">
         <AccesoInferior href="/" etiqueta="Inicio" Icono={House} activo={activa === "/"} />
         {tiene("/compras/nueva") ? <AccesoInferior href="/compras/nueva" etiqueta="Comprar" Icono={ShoppingCart} activo={activa === "/compras/nueva"} />
           : tiene("/ventas") ? <AccesoInferior href="/ventas" etiqueta="Ventas" Icono={Receipt} activo={activa === "/ventas"} /> : <span />}
@@ -149,7 +166,7 @@ export function Marco({ grupos, nombre, rol, puedeVender, minutosInactividad, ch
       {masAbierto && (
         <div className="fixed inset-0 z-40 lg:hidden" role="dialog" aria-modal="true" aria-label="Menú">
           <button type="button" className="absolute inset-0 bg-tinta/40" aria-label="Cerrar menú" onClick={cerrarMas} />
-          <div className="absolute inset-y-0 right-0 flex w-72 max-w-[85%] flex-col gap-6 overflow-y-auto bg-morado p-4">
+          <div className="absolute inset-y-0 right-0 flex w-72 max-w-[85%] flex-col gap-6 overflow-y-auto bg-morado p-4 pb-[calc(1rem+var(--pie))]">
             <div className="flex justify-end">
               <button type="button" onClick={cerrarMas} aria-label="Cerrar"
                       className="flex size-11 items-center justify-center rounded-xl text-white hover:bg-white/10">

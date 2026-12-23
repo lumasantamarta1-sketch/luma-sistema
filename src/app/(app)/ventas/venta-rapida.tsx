@@ -506,7 +506,7 @@ export function VentaRapida({ datos }: { datos: DatosFormularioVenta }) {
       )}
 
       {datos.productos.length > 0 && (
-        <div className="sticky bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-20 mt-2 flex flex-col gap-2 lg:bottom-4">
+        <div className="sticky bottom-[calc(4.75rem+var(--pie))] z-20 mt-2 flex flex-col gap-2 lg:bottom-[calc(1rem+var(--pie))]">
           <div aria-live="polite">{avisoTalla && (
             <p className="rounded-2xl border border-naranja/50 bg-white px-4 py-3 text-center font-semibold shadow-lg">{avisoTalla}
               {permisos.compra && avisoTalla.startsWith("No queda") && <> <Link href="/inventario" className="text-morado underline">Si sí hay, corrígela en Inventario</Link></>}</p>
