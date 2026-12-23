@@ -21,13 +21,17 @@ Next.js (App Router) + TypeScript + Tailwind CSS, sobre Supabase (Postgres, Auth
 
 | Sección | Qué hace |
 | --- | --- |
-| **Vender** (`/ventas/nueva`) | Venta de mostrador en tres pasos para quien no ha recibido capacitación: tocar las camisetas, cobrar (efectivo con cálculo del cambio, Nequi o transferencia, todo o un abono) y listo, con comprobante y mensaje de WhatsApp. Las promociones vigentes se aplican solas. No se registra dos veces aunque se toque el botón de nuevo. |
-| Ventas (`/ventas/nueva/completa`) | Formulario completo: cotizaciones, varios pagos, descuentos autorizados, cambio de precio y notas. Lista con estado de entrega y de pago (pagada, abonada, sin pagar, devuelta), pedidos, devoluciones y anulaciones. |
+| **Inicio** (`/`) | Tres botones grandes (Vender, Comprar, Inventario), lo vendido hoy, los pedidos por entregar, cómo va el mes en palabras (vendiste, te costaron, gastaste, te queda) y las tallas que se están acabando. |
+| **Vender** (`/ventas/nueva`) | Tres pasos: tocar las tallas que se lleva, elegir cómo paga (con las vueltas) y listo. En la misma pantalla se cambia el precio, se escribe el estampado, se recibe un abono o se deja para recoger después. Las promociones vigentes se aplican solas y no se registra dos veces aunque se toque el botón de nuevo. |
+| **Comprar** (`/compras/nueva`) | Una pregunta a la vez: cuál camiseta, de qué color, cuántas de cada talla, cuánto costaron (cada una o todas juntas), en cuánto se venden y cómo se pagó. Crea la camiseta, los colores y las tallas que falten, entran al inventario y se registra el pago. También sirve para las que ya se tenían y para anotar DTF, tintas, bolsas o transporte (quedan como gasto). |
+| **Inventario** (`/inventario`) | La misma cuadrícula de camiseta, color y talla con lo que hay. Se toca una talla para corregir la cantidad y los tres puntos para cambiar el precio o el nombre, o quitarla de la lista. |
+| **Me equivoqué, deshacer** | En lo recién registrado y en su detalle: deshace una venta, una compra, un ingreso o un gasto en un paso. Vuelven el inventario y el dinero, y el registro queda anulado, a la vista. |
+| Ventas y Compras hechas | Listas por día y por mes, en palabras. Las compras incluyen las de camisetas y las de DTF y otras cosas, y muestran lo que se debe. «Por entregar» cobra lo que falta y entrega en un toque. |
+| Formularios detallados | Para casos especiales: venta con cotización, varios pagos o descuentos autorizados (`/ventas/nueva/completa`); compra con IVA, descuentos, fletes o que llega después (`/compras/nueva/completa`); búsqueda de compras (`/compras/lista`); existencias por punto (`/inventario/detalle`), ajustes con aprobación, traslados y movimientos. |
 | Clientes | Ficha con datos de contacto, fecha de registro, historial de compras y pedidos, total comprado y saldo pendiente. |
-| **Agregar inventario** (`/inventario/agregar`) | Para el administrador: elige o crea la camiseta (y su diseño), marca tallas y colores, escribe las cantidades en una cuadrícula talla × color y guarda en un paso. Crea las combinaciones que falten con su SKU y precio, y registra la entrada como inventario que ya se tenía (con su costo) o como compra recibida a un proveedor, pagada o por pagar. No se duplica si se toca dos veces. |
-| Inventario, Productos, Estampado, Compras, Proveedores | Catálogo con tallas y colores, existencias por punto, kardex, ajustes con aprobación, traslados, órdenes de estampado y compras con recepción parcial. |
+| Productos, Estampado, Proveedores | Catálogo con tipos, tallas, colores y diseños; órdenes de estampado con su costo; proveedores. |
 | Gastos y Caja | Gastos con soportes, gastos fijos, filtros por categoría, proveedor y usuario con comparación contra el periodo anterior; libro de caja, cuentas y cierres. |
-| Inicio | Indicadores de hoy y del periodo elegido (ventas, gastos, utilidad bruta, resultado, pedidos, agotados y stock bajo), ventas por día y por mes, utilidad por mes, gastos por categoría, evolución del inventario y alertas. |
+| Panel completo (`/informes/panel`) | Indicadores de hoy y del periodo elegido (ventas, gastos, utilidad bruta, resultado, pedidos, agotados y stock bajo), ventas por día y por mes, utilidad por mes, gastos por categoría, evolución del inventario y alertas. |
 | Informes | Ventas (por producto, día, vendedor, punto, cliente y medio de pago), clientes y cuentas por cobrar y pagar, resultado y flujo de caja mes a mes, compras y gastos por proveedor, categoría y usuario, e inventario. Cada informe se descarga en Excel (.xlsx) o CSV y se imprime o guarda en PDF. |
 | Auditoría | Quién hizo qué, cuándo, en qué registro, con el valor anterior y el nuevo; también los ingresos y salidas de los usuarios. Se filtra y se descarga. |
 | Configuración | Datos del negocio, puntos de venta y **copia de seguridad** en Excel (una hoja por tabla). |
@@ -38,6 +42,8 @@ src/app/(app)/         secciones del menú (una carpeta por sección)
 src/lib/supabase/      clientes de navegador, servidor, proxy y administración
 src/lib/sesion.ts      sesión y permisos del usuario (capa de acceso a datos)
 src/lib/exportar.ts    descargas en CSV y Excel (.xlsx), por páginas de 1.000 filas
+src/lib/cuadricula.ts  la cuadrícula camiseta, color y talla que comparten Vender, Comprar e Inventario
+netlify/functions/     tarea programada que mantiene despierta la base de datos
 supabase/migrations/   tablas, funciones, RLS, auditoría y datos iniciales, en orden
 supabase/tests/        pruebas de la base de datos (flujo completo, permisos, concurrencia)
 ```
@@ -66,8 +72,8 @@ npm run build      # verificación de producción
 ## Base de datos
 
 Las migraciones de `supabase/migrations/` se aplican en orden de nombre. Crean 53 tablas, las funciones de operación,
-las políticas RLS, la auditoría, los roles y permisos de partida, la numeración, las tallas, las categorías de gasto,
-los métodos de pago y el depósito privado `adjuntos`. **No crean productos, existencias, clientes, proveedores, ventas
+las políticas RLS, la auditoría, los roles y permisos de partida, la numeración, las tallas (de adulto y de niño), los
+colores comunes, las categorías de gasto, los métodos de pago y el depósito privado `adjuntos`. **No crean productos, existencias, clientes, proveedores, ventas
 ni gastos**: la base de producción nace vacía.
 
 ### Pruebas de la base de datos
@@ -81,12 +87,14 @@ npm run db:probar
 Incluyen el ejemplo de la sección 9 de la propuesta (ventas netas $ 260.000, utilidad bruta $ 167.000, resultado
 $ 101.500, flujo −$ 260.000, inventario $ 356.500), permisos por rol, devoluciones, anulaciones, venta bajo pedido,
 pedidos personalizados, traslados, cierres de caja, dos vendedores confirmando a la vez la última unidad, y que los
-informes (mes a mes, cuentas por cobrar y pagar, gastos por categoría) cuadren con el resumen financiero.
+informes (mes a mes, cuentas por cobrar y pagar, gastos por categoría) cuadren con el resumen financiero. También que
+deshacer una venta, una compra, un ingreso o un gasto deje el inventario, los costos y las cuentas como estaban.
 
 ### Pruebas de punta a punta
 
-`pruebas/e2e/` recorre la aplicación en un navegador como cada rol: ingreso, productos, ventas (formulario completo y
-venta rápida), gastos, caja, compras, informes, exportaciones, auditoría y permisos. Ver `pruebas/e2e/README.md`.
+`pruebas/e2e/` recorre la aplicación en un navegador como cada rol: el uso sencillo de cero y en el celular (comprar,
+vender, corregir y deshacer), productos, ventas y compras detalladas, gastos, caja, informes, exportaciones, auditoría y
+permisos. Ver `pruebas/e2e/README.md`.
 
 ### Primer administrador
 
@@ -121,6 +129,14 @@ Viven en un proyecto de Supabase aparte (`luma-demo`) y nunca se cargan en produ
 
 ## Costos
 
-Supabase Free, Netlify Free y GitHub Free: USD 0 al mes. Supabase gratuito no hace copias de seguridad y pausa el
-proyecto tras una semana sin uso: descarga la copia desde **Configuración › Copia de seguridad** cada semana y guárdala
-fuera del sistema.
+Supabase Free, Netlify Free y GitHub Free: USD 0 al mes. Supabase gratuito no hace copias de seguridad: descarga la
+copia desde **Configuración › Copia de seguridad** cada semana y guárdala fuera del sistema.
+
+### Para que no se apague solo
+
+Supabase gratuito pausa los proyectos que pasan una semana casi sin uso, y con la base pausada nadie puede ingresar. Para
+evitarlo, `netlify/functions/latido.mts` la consulta cuatro veces al día (función `latido()`, que no lee ningún dato).
+Corre sola en la versión publicada y se revisa en Netlify › Logs › Functions › `latido`.
+
+Si aun así aparece pausada: Supabase › el proyecto › **Restore project**. Los datos siguen ahí, pero Supabase solo permite
+restaurarla durante los 90 días siguientes a la pausa.

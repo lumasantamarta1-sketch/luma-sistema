@@ -5,15 +5,16 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import {
-  Boxes, ChartColumn, Ellipsis, Factory, History, House, LogOut, Paintbrush, Plus, Receipt, Settings, Shirt,
-  ShoppingBag, Truck, UserCog, Users, Wallet, X, type LucideIcon,
+  Boxes, ChartColumn, ChevronDown, ClipboardList, Coins, Ellipsis, Factory, History, House, LogOut, Paintbrush, Receipt, Settings, Shirt,
+  ShoppingBag, ShoppingCart, Truck, UserCog, Users, Wallet, X, type LucideIcon,
 } from "lucide-react";
-import type { GrupoMenu } from "@/lib/menu";
+import { rutaActiva, type GrupoMenu, type ItemMenu } from "@/lib/menu";
 import { salir } from "@/app/acciones-sesion";
 import { cn } from "@/lib/utilidades";
 
 const ICONOS: Record<string, LucideIcon> = {
-  House, ShoppingBag, Paintbrush, Truck, Receipt, Wallet, Shirt, Boxes, Users, Factory, ChartColumn, UserCog, History, Settings,
+  House, ShoppingBag, ShoppingCart, Paintbrush, Truck, Receipt, ClipboardList, Coins, Wallet, Shirt, Boxes, Users, Factory, ChartColumn, UserCog,
+  History, Settings,
 };
 
 type Props = {
@@ -24,10 +25,6 @@ type Props = {
   minutosInactividad: number;
   children: React.ReactNode;
 };
-
-function activo(ruta: string, actual: string) {
-  return ruta === "/" ? actual === "/" : actual === ruta || actual.startsWith(`${ruta}/`);
-}
 
 export function Marco({ grupos, nombre, rol, puedeVender, minutosInactividad, children }: Props) {
   const actual = usePathname();
@@ -55,24 +52,33 @@ export function Marco({ grupos, nombre, rol, puedeVender, minutosInactividad, ch
 
   const enlaces = grupos.flatMap((g) => g.items);
   const tiene = (ruta: string) => enlaces.some((i) => i.ruta === ruta);
+  const activa = rutaActiva(grupos, actual);
 
+  const enlaceMenu = (i: ItemMenu, principal: boolean) => {
+    const Icono = ICONOS[i.icono] ?? House;
+    const esActivo = i.ruta === activa;
+    return (
+      <Link key={i.ruta} href={i.ruta} aria-current={esActivo ? "page" : undefined}
+            className={cn("flex items-center gap-3 rounded-xl px-3 font-semibold transition-colors", principal ? "min-h-13 text-lg" : "min-h-11",
+                          esActivo ? "bg-white text-morado" : "text-white/90 hover:bg-white/10")}>
+        <Icono className={cn("shrink-0", principal ? "size-6" : "size-5")} aria-hidden />
+        {i.titulo}
+      </Link>
+    );
+  };
   const listaMenu = (
     <nav aria-label="Menú principal" className="flex flex-col gap-5">
-      {grupos.map((g) => (
-        <div key={g.titulo ?? "inicio"} className="flex flex-col gap-1">
-          {g.titulo && <p className="px-3 text-xs font-bold uppercase tracking-wider text-white/60">{g.titulo}</p>}
-          {g.items.map((i) => {
-            const Icono = ICONOS[i.icono] ?? House;
-            const esActivo = activo(i.ruta, actual);
-            return (
-              <Link key={i.ruta} href={i.ruta} aria-current={esActivo ? "page" : undefined}
-                    className={cn("flex min-h-11 items-center gap-3 rounded-xl px-3 font-semibold transition-colors",
-                                  esActivo ? "bg-white text-morado" : "text-white/90 hover:bg-white/10")}>
-                <Icono className="size-5 shrink-0" aria-hidden />
-                {i.titulo}
-              </Link>
-            );
-          })}
+      {grupos.map((g) => g.plegado ? (
+        <details key={g.titulo} className="group" open={g.items.some((i) => i.ruta === activa) || undefined}>
+          <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-xl px-3 font-semibold text-white/75 hover:bg-white/10 [&::-webkit-details-marker]:hidden">
+            <span className="flex-1">{g.titulo}</span><ChevronDown className="size-5 transition-transform group-open:rotate-180" aria-hidden />
+          </summary>
+          <div className="flex flex-col gap-1 pt-1">{g.items.map((i) => enlaceMenu(i, false))}</div>
+        </details>
+      ) : (
+        <div key={g.titulo ?? "principal"} className="flex flex-col gap-1">
+          {g.titulo && <p className="px-3 text-sm font-semibold text-white/60">{g.titulo}</p>}
+          {g.items.map((i) => enlaceMenu(i, g.titulo === null))}
         </div>
       ))}
     </nav>
@@ -121,17 +127,18 @@ export function Marco({ grupos, nombre, rol, puedeVender, minutosInactividad, ch
       {/* Celular: barra inferior con lo más usado */}
       <nav aria-label="Accesos rápidos"
            className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-borde bg-white pb-[env(safe-area-inset-bottom)] lg:hidden print:hidden">
-        <AccesoInferior href="/" etiqueta="Inicio" Icono={House} activo={activo("/", actual)} />
-        {tiene("/ventas") ? <AccesoInferior href="/ventas" etiqueta="Ventas" Icono={ShoppingBag} activo={activo("/ventas", actual)} /> : <span />}
+        <AccesoInferior href="/" etiqueta="Inicio" Icono={House} activo={activa === "/"} />
+        {tiene("/compras/nueva") ? <AccesoInferior href="/compras/nueva" etiqueta="Comprar" Icono={ShoppingCart} activo={activa === "/compras/nueva"} />
+          : tiene("/ventas") ? <AccesoInferior href="/ventas" etiqueta="Ventas" Icono={Receipt} activo={activa === "/ventas"} /> : <span />}
         {puedeVender ? (
-          <Link href="/ventas/nueva" className="-mt-5 flex flex-col items-center justify-center gap-1" aria-label="Nueva venta">
+          <Link href="/ventas/nueva" aria-current={activa === "/ventas/nueva" ? "page" : undefined} className="-mt-5 flex flex-col items-center justify-center gap-1">
             <span className="flex size-14 items-center justify-center rounded-full bg-morado text-white shadow-lg">
-              <Plus className="size-7" aria-hidden />
+              <ShoppingBag className="size-7" aria-hidden />
             </span>
-            <span className="text-xs font-bold text-morado">Venta</span>
+            <span className="text-xs font-bold text-morado">Vender</span>
           </Link>
         ) : <span />}
-        {tiene("/inventario") ? <AccesoInferior href="/inventario" etiqueta="Inventario" Icono={Boxes} activo={activo("/inventario", actual)} /> : <span />}
+        {tiene("/inventario") ? <AccesoInferior href="/inventario" etiqueta="Inventario" Icono={Boxes} activo={activa === "/inventario"} /> : <span />}
         <button type="button" onClick={() => setAbiertoEn(actual)} className="flex min-h-14 flex-col items-center justify-center gap-1 text-suave">
           <Ellipsis className="size-6" aria-hidden />
           <span className="text-xs font-bold">Más</span>

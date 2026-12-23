@@ -4,21 +4,22 @@ import { notFound } from "next/navigation";
 import { Printer } from "lucide-react";
 import { exigirPermiso, tiene } from "@/lib/sesion";
 import { crearClienteServidor } from "@/lib/supabase/server";
-import { detalleVariante } from "@/lib/catalogo";
-import { ESTADO_LINEA, HECHOS, describirDescuento, estadoPago, estadoVenta, numeroVenta, pagadoNeto, saldoVenta } from "@/lib/ventas";
+import { compararVariantes, detalleVariante } from "@/lib/catalogo";
+import { ESTADO_LINEA, HECHOS, describirDescuento, estadoPago, estadoVenta, hoyBogota, numeroVenta, pagadoNeto, saldoVenta } from "@/lib/ventas";
 import { ESTADOS_ORDEN } from "@/lib/inventario";
 import { fecha, pesos } from "@/lib/utilidades";
 import { Aviso } from "@/components/ui/aviso";
 import { Encabezado, Insignia, Tarjeta } from "@/components/ui/tarjeta";
 import {
-  AnularVenta, ApartarVenta, AutorizarDescuento, ConfirmarCotizacion, Devolucion, EntregarVenta, OrdenarEstampado,
+  AnularVenta, ApartarVenta, AutorizarDescuento, CobrarYEntregar, ConfirmarCotizacion, Devolucion, EntregarVenta, OrdenarEstampado,
   Reembolso, RegistrarPago, type Metodo,
 } from "../formularios";
+import { Deshacer } from "@/components/app/deshacer";
 
 export const metadata: Metadata = { title: "Venta" };
 
 type Variante = {
-  sku: string; productos: { nombre: string; por_pedido: boolean } | null; tallas: { nombre: string } | null;
+  sku: string; productos: { nombre: string; por_pedido: boolean } | null; tallas: { nombre: string; orden: number } | null;
   colores: { nombre: string } | null; tipos_camiseta: { nombre: string } | null; disenos: { nombre: string } | null;
 };
 type Linea = {
@@ -54,7 +55,7 @@ export default async function DetalleVenta({ params, searchParams }: {
     .select(`id, numero, numero_cotizacion, estado, estado_entrega, subtotal, descuentos, total, observaciones, creado_en, confirmada_en,
       entregada_en, cancelada_en, motivo_cancelacion, bodegas(nombre), clientes(nombre, documento, telefono), perfiles(nombre),
       venta_lineas(id, cantidad, precio_unitario, descuento, personalizacion, estado, cantidad_apartada,
-        variantes(sku, productos(nombre, por_pedido), tallas(nombre), colores(nombre), tipos_camiseta(nombre), disenos(nombre)),
+        variantes(sku, productos(nombre, por_pedido), tallas(nombre, orden), colores(nombre), tipos_camiseta(nombre), disenos(nombre)),
         descuentos_autorizados(nombre)),
       pagos_venta(id, tipo, fecha, valor, referencia, metodos_pago(nombre)),
       devoluciones_venta(id, numero, motivo, valor_total, registrado_en, devolucion_venta_lineas(venta_linea_id, cantidad, condicion))`)
@@ -72,7 +73,7 @@ export default async function DetalleVenta({ params, searchParams }: {
   const devuelto = venta.devoluciones_venta.reduce((s, d) => s + Number(d.valor_total), 0);
   const { texto, tono } = estadoVenta(venta);
   const pago = estadoPago(venta);
-  const lineas = [...venta.venta_lineas].sort((a, b) => (a.variantes?.sku ?? "").localeCompare(b.variantes?.sku ?? ""));
+  const lineas = [...venta.venta_lineas].sort((a, b) => compararVariantes(a.variantes, b.variantes));
   const porEstampar = lineas.some((l) => l.estado === "por_estampar");
   const sinApartar = lineas.some((l) => l.estado === "pendiente");
 
@@ -91,6 +92,14 @@ export default async function DetalleVenta({ params, searchParams }: {
   const devueltoPorLinea = new Map<string, number>();
   for (const d of venta.devoluciones_venta) for (const l of d.devolucion_venta_lineas)
     devueltoPorLinea.set(l.venta_linea_id, (devueltoPorLinea.get(l.venta_linea_id) ?? 0) + Number(l.cantidad));
+  // Deshacer es para lo que se registró mal hace poco; lo de otro mes se corrige con una devolución
+  const hoy = hoyBogota();
+  const mesDe = (t: string | null) => (t ? new Intl.DateTimeFormat("en-CA", { timeZone: "America/Bogota" }).format(new Date(t)).slice(0, 7) : "");
+  const seDeshace = confirmada && venta.devoluciones_venta.length === 0 && puede("ventas.anular") && puede("ventas.devolver")
+    && (!entregada || mesDe(venta.entregada_en) === hoy.slice(0, 7));
+  const seDevuelve = entregada && puede("ventas.devolver") && lineas.some((l) => Number(l.cantidad) > (devueltoPorLinea.get(l.id) ?? 0));
+  const entregaACredito = confirmada && venta.estado_entrega === "en_preparacion" && saldo > 0 && puede("ventas.entregar") && puede("ventas.credito");
+  const seAnula = !cancelada && !entregada && (esCotizacion ? puede("ventas.crear", "ventas.anular") : puede("ventas.anular"));
   const nombreLinea = (l: Linea) => `${l.variantes?.productos?.nombre ?? ""}${l.variantes ? ` · ${detalleVariante(l.variantes) || l.variantes.sku}` : ""}`;
 
   return (
@@ -137,7 +146,7 @@ export default async function DetalleVenta({ params, searchParams }: {
                       {l.variantes?.sku} · {Number(l.cantidad)} × {pesos(l.precio_unitario)}
                       {Number(l.descuento) > 0 && ` · descuento ${pesos(l.descuento)}${l.descuentos_autorizados ? ` (${l.descuentos_autorizados.nombre})` : ""}`}
                     </p>
-                    {l.personalizacion && <p className="text-sm">Personalización: <b>{l.personalizacion}</b></p>}
+                    {l.personalizacion && <p className="text-sm">Estampado: <b>{l.personalizacion}</b></p>}
                     {confirmada && !entregada && (
                       <p className="text-sm">
                         <Insignia tono={l.estado === "apartada" ? "exito" : l.estado === "por_estampar" ? "marca" : "alerta"}>{ESTADO_LINEA[l.estado] ?? l.estado}</Insignia>
@@ -150,17 +159,23 @@ export default async function DetalleVenta({ params, searchParams }: {
               })}
             </ul>
             <dl className="mt-3 flex flex-col gap-1 border-t border-borde pt-3 text-sm">
-              <div className="flex justify-between"><dt className="text-suave">Subtotal</dt><dd className="cifra">{pesos(venta.subtotal)}</dd></div>
-              {Number(venta.descuentos) > 0 && <div className="flex justify-between"><dt className="text-suave">Descuentos</dt><dd className="cifra">− {pesos(venta.descuentos)}</dd></div>}
+              {Number(venta.descuentos) > 0 && (
+                <>
+                  <div className="flex justify-between"><dt className="text-suave">Subtotal</dt><dd className="cifra">{pesos(venta.subtotal)}</dd></div>
+                  <div className="flex justify-between"><dt className="text-suave">Descuentos</dt><dd className="cifra">− {pesos(venta.descuentos)}</dd></div>
+                </>
+              )}
               <div className="flex justify-between text-lg font-semibold text-morado"><dt>Total</dt><dd className="cifra">{pesos(venta.total)}</dd></div>
               {!esCotizacion && (
                 <>
                   <div className="flex justify-between"><dt className="text-suave">Pagado</dt><dd className="cifra">{pesos(pagado)}</dd></div>
                   {devuelto > 0 && <div className="flex justify-between"><dt className="text-suave">Devoluciones</dt><dd className="cifra">− {pesos(devuelto)}</dd></div>}
-                  <div className={`flex justify-between font-semibold ${saldo > 0 ? "text-naranja" : "text-morado"}`}>
-                    <dt>{saldo > 0 ? "Saldo pendiente" : saldo < 0 ? "Saldo a favor del cliente" : "Saldo"}</dt>
-                    <dd className="cifra">{pesos(Math.abs(saldo))}</dd>
-                  </div>
+                  {saldo !== 0 && (
+                    <div className={`flex justify-between font-semibold ${saldo > 0 ? "text-naranja" : "text-morado"}`}>
+                      <dt>{saldo > 0 ? "Saldo pendiente" : "Saldo a favor del cliente"}</dt>
+                      <dd className="cifra">{pesos(Math.abs(saldo))}</dd>
+                    </div>
+                  )}
                 </>
               )}
             </dl>
@@ -248,9 +263,16 @@ export default async function DetalleVenta({ params, searchParams }: {
             </Tarjeta>
           )}
 
+          {confirmada && venta.estado_entrega === "en_preparacion" && puede("ventas.entregar") && (
+            <Tarjeta>
+              <h2 className="mb-2 text-lg font-semibold text-morado">Entregar al cliente</h2>
+              <CobrarYEntregar key={saldo} ventaId={id} saldo={saldo} metodos={listaMetodos} cobra={puede("ventas.cobrar")} />
+            </Tarjeta>
+          )}
+
           {confirmada && saldo > 0 && puede("ventas.cobrar") && (
             <Tarjeta>
-              <h2 className="mb-2 text-lg font-semibold text-morado">Registrar pago</h2>
+              <h2 className="mb-2 text-lg font-semibold text-morado">{entregada ? "Registrar pago" : "Recibir otro abono"}</h2>
               <RegistrarPago key={saldo} ventaId={id} saldo={saldo} metodos={listaMetodos} />
             </Tarjeta>
           )}
@@ -259,27 +281,8 @@ export default async function DetalleVenta({ params, searchParams }: {
             <Tarjeta><ApartarVenta ventaId={id} /></Tarjeta>
           )}
 
-          {confirmada && venta.estado_entrega === "en_preparacion" && puede("ventas.entregar") && (
-            <Tarjeta>
-              <h2 className="mb-2 text-lg font-semibold text-morado">Entregar</h2>
-              <EntregarVenta key={saldo} ventaId={id} saldo={saldo} credito={puede("ventas.credito")} />
-            </Tarjeta>
-          )}
-
           {confirmada && !entregada && porEstampar && ordenesActivas.length === 0 && puede("estampado.gestionar") && (
             <Tarjeta><OrdenarEstampado ventaId={id} /></Tarjeta>
-          )}
-
-          {entregada && puede("ventas.devolver") && lineas.some((l) => Number(l.cantidad) > (devueltoPorLinea.get(l.id) ?? 0)) && (
-            <Tarjeta>
-              <h2 className="mb-2 text-lg font-semibold text-morado">Devolución del cliente</h2>
-              <Devolucion ventaId={id} saldo={saldo} metodos={listaMetodos} puedeReembolsar={puede("ventas.devolver", "ventas.anular")}
-                          lineas={lineas.filter((l) => Number(l.cantidad) > (devueltoPorLinea.get(l.id) ?? 0)).map((l) => ({
-                            id: l.id, texto: `${nombreLinea(l)} (${l.variantes?.sku ?? ""})`,
-                            maximo: Number(l.cantidad) - (devueltoPorLinea.get(l.id) ?? 0),
-                            valorUnidad: (Number(l.cantidad) * Number(l.precio_unitario) - Number(l.descuento)) / Number(l.cantidad),
-                          }))} />
-            </Tarjeta>
           )}
 
           {!esCotizacion && saldo < 0 && puede("ventas.devolver", "ventas.anular") && (
@@ -291,12 +294,40 @@ export default async function DetalleVenta({ params, searchParams }: {
             </Tarjeta>
           )}
 
-          {!cancelada && !entregada && (esCotizacion ? puede("ventas.crear", "ventas.anular") : puede("ventas.anular")) && (
-            <Tarjeta>
-              <h2 className="mb-2 text-lg font-semibold text-morado">{esCotizacion ? "Anular cotización" : "Anular venta"}</h2>
-              <AnularVenta ventaId={id} ayuda={esCotizacion ? "La cotización queda anulada; no se borra."
-                : `Se libera lo apartado y se anulan las órdenes de estampado sin empezar.${pagado > 0 ? ` El anticipo de ${pesos(pagado)} queda a favor del cliente hasta que se lo devuelvas.` : ""}`} />
-            </Tarjeta>
+          {seDeshace && (
+            <Deshacer tipo="venta" id={id} queda={entregada ? "Las camisetas vuelven al inventario y el dinero sale de la caja." : "Lo separado queda libre y el dinero recibido sale de la caja."} />
+          )}
+
+          {(seDevuelve || entregaACredito || seAnula) && (
+            <details className="rounded-2xl border border-borde bg-white">
+              <summary className="flex min-h-12 cursor-pointer items-center px-4 font-semibold text-morado">{esCotizacion ? "Anular cotización" : "Más opciones"}</summary>
+              <div className="flex flex-col gap-6 border-t border-borde p-4">
+                {seDevuelve && (
+                  <section>
+                    <h2 className="mb-2 text-lg font-semibold text-morado">El cliente devuelve algo</h2>
+                    <Devolucion ventaId={id} saldo={saldo} metodos={listaMetodos} puedeReembolsar={puede("ventas.devolver", "ventas.anular")}
+                                lineas={lineas.filter((l) => Number(l.cantidad) > (devueltoPorLinea.get(l.id) ?? 0)).map((l) => ({
+                                  id: l.id, texto: `${nombreLinea(l)} (${l.variantes?.sku ?? ""})`,
+                                  maximo: Number(l.cantidad) - (devueltoPorLinea.get(l.id) ?? 0),
+                                  valorUnidad: (Number(l.cantidad) * Number(l.precio_unitario) - Number(l.descuento)) / Number(l.cantidad),
+                                }))} />
+                  </section>
+                )}
+                {entregaACredito && (
+                  <section>
+                    <h2 className="mb-2 text-lg font-semibold text-morado">Entregar sin que pague todo</h2>
+                    <EntregarVenta key={saldo} ventaId={id} saldo={saldo} credito />
+                  </section>
+                )}
+                {seAnula && (
+                  <section>
+                    {!esCotizacion && <h2 className="mb-2 text-lg font-semibold text-morado">Anular la venta sin devolver el dinero</h2>}
+                    <AnularVenta ventaId={id} ayuda={esCotizacion ? "La cotización queda anulada; no se borra."
+                      : `Se libera lo apartado y se anulan las órdenes de estampado sin empezar.${pagado > 0 ? ` El anticipo de ${pesos(pagado)} queda a favor del cliente hasta que se lo devuelvas.` : ""}`} />
+                  </section>
+                )}
+              </div>
+            </details>
           )}
         </div>
       </div>

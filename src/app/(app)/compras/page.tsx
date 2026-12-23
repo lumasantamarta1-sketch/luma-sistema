@@ -1,39 +1,51 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Plus } from "lucide-react";
+import { Printer, Shirt, ShoppingCart } from "lucide-react";
 import { exigirPermiso, tiene } from "@/lib/sesion";
 import { crearClienteServidor } from "@/lib/supabase/server";
 import { ESTADO_COMPRA, saldoCompra } from "@/lib/compras";
+import { PROVEEDOR_SIN_NOMBRE } from "@/lib/comprar-datos";
+import type { Tono } from "@/lib/ventas";
 import { cn, fecha, mensajeError, pesos } from "@/lib/utilidades";
 import { Encabezado, Insignia, Tarjeta } from "@/components/ui/tarjeta";
 
 export const metadata: Metadata = { title: "Compras" };
 
 const FILTROS = [
-  { valor: "", titulo: "Todas" },
-  { valor: "borrador", titulo: "Borradores" },
-  { valor: "por_recibir", titulo: "Por recibir" },
-  { valor: "recibidas", titulo: "Recibidas" },
+  { valor: "", titulo: "Todo" },
+  { valor: "camisetas", titulo: "Camisetas" },
+  { valor: "otras", titulo: "DTF y otras cosas" },
   { valor: "por_pagar", titulo: "Por pagar" },
-  { valor: "anulada", titulo: "Anuladas" },
 ];
+const TOPE = 200;
 
-type Fila = {
-  id: string; numero: string; fecha: string; estado: string; total: number; forma_pago: string | null;
-  proveedores: { nombre: string } | null; bodegas: { nombre: string } | null;
-  pagos_compra: { tipo: string; valor: number }[]; devoluciones_proveedor: { valor_total: number }[];
+type FilaCompra = {
+  id: string; numero: string; fecha: string; creado_en: string; estado: string; total: number; proveedores: { nombre: string } | null;
+  pagos_compra: { tipo: string; valor: number; cuentas_dinero: { nombre: string } | null }[]; devoluciones_proveedor: { valor_total: number }[];
+  compra_lineas: { cantidad: number; variantes: { clase: string; productos: { nombre: string } | null; colores: { nombre: string } | null } | null }[];
+};
+type FilaGasto = {
+  id: string; numero: string; fecha: string; registrado_en: string; estado: string; valor: number; descripcion: string; beneficiario: string | null;
+  proveedores: { nombre: string } | null; metodos_pago: { nombre: string } | null; categorias_gasto: { nombre: string } | null;
 };
 type PorRecibir = { compra_id: string; numero: string; fecha: string; estado: string; proveedor: string; bodega: string; unidades_pendientes: number; productos_pendientes: number };
+type Renglon = {
+  clave: string; href: string; camisetas: boolean; titulo: string; detalle: string; valor: number; debe: number; anulada: boolean;
+  aviso: { texto: string; tono: Tono } | null; fecha: string; orden: string;
+};
 
-export default async function PaginaCompras({ searchParams }: { searchParams: Promise<{ estado?: string; proveedor?: string; q?: string }> }) {
+function queSeCompro(c: FilaCompra) {
+  const unidades = c.compra_lineas.reduce((s, l) => s + Number(l.cantidad), 0);
+  const nombres = [...new Set(c.compra_lineas.map((l) => l.variantes?.productos?.nombre).filter(Boolean))];
+  const colores = [...new Set(c.compra_lineas.map((l) => l.variantes?.colores?.nombre).filter(Boolean))];
+  const soloCamisetas = c.compra_lineas.every((l) => l.variantes?.clase !== "material");
+  return `${soloCamisetas ? `${unidades} × ` : ""}${nombres.slice(0, 2).join(", ")}${nombres.length > 2 ? ` y ${nombres.length - 2} más` : ""}${colores.length && colores.length <= 3 ? ` (${colores.join(", ")})` : ""}`;
+}
+
+export default async function PaginaCompras({ searchParams }: { searchParams: Promise<{ ver?: string }> }) {
   const f = await searchParams;
   const sesion = await exigirPermiso("compras.ver", "compras.gestionar", "compras.recibir");
   const supabase = await crearClienteServidor();
-  const boton = tiene(sesion, "compras.gestionar") ? (
-    <Link href="/compras/nueva" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-morado px-4 font-semibold text-white hover:bg-morado-700">
-      <Plus className="size-5" aria-hidden /> Nueva compra
-    </Link>
-  ) : undefined;
 
   // Quien solo recibe mercancía ve las compras pendientes, sin costos
   if (!tiene(sesion, "compras.ver")) {
@@ -41,7 +53,7 @@ export default async function PaginaCompras({ searchParams }: { searchParams: Pr
     const pendientes = (data ?? []) as PorRecibir[];
     return (
       <>
-        <Encabezado titulo="Compras por recibir" descripcion="Mercancía que el proveedor debe entregar. Cuenta lo que llega y regístralo." acciones={boton} />
+        <Encabezado titulo="Compras por recibir" descripcion="Mercancía que el proveedor debe entregar. Cuenta lo que llega y regístralo." />
         {error && <Tarjeta className="text-error">{mensajeError(error)}</Tarjeta>}
         {!error && pendientes.length === 0 && <Tarjeta className="text-center text-suave">No hay mercancía pendiente por recibir.</Tarjeta>}
         <ul className="flex flex-col gap-2">
@@ -60,87 +72,91 @@ export default async function PaginaCompras({ searchParams }: { searchParams: Pr
     );
   }
 
-  const estado = FILTROS.some((x) => x.valor === f.estado) ? f.estado ?? "" : "";
-  const q = (f.q ?? "").replace(/[^\p{L}\p{N}\s-]/gu, "").trim().slice(0, 40);
-  const { data: proveedores } = await supabase.from("proveedores").select("id, nombre").order("nombre");
-  const proveedor = (proveedores ?? []).some((p) => p.id === f.proveedor) ? f.proveedor : undefined;
-  let consulta = supabase.from("compras")
-    .select("id, numero, fecha, estado, total, forma_pago, proveedores(nombre), bodegas(nombre), pagos_compra(tipo, valor), devoluciones_proveedor(valor_total)")
-    .order("fecha", { ascending: false }).order("numero", { ascending: false }).limit(300);
-  if (estado === "borrador" || estado === "anulada") consulta = consulta.eq("estado", estado);
-  if (estado === "por_recibir") consulta = consulta.in("estado", ["confirmada", "recibida_parcial"]);
-  if (estado === "recibidas") consulta = consulta.in("estado", ["recibida_parcial", "recibida"]);
-  if (estado === "por_pagar") consulta = consulta.in("estado", ["confirmada", "recibida_parcial", "recibida"]);
-  if (proveedor) consulta = consulta.eq("proveedor_id", proveedor);
-  if (q) consulta = consulta.ilike("numero", `%${q}%`);
-  const { data } = await consulta;
-  let compras = (data ?? []) as unknown as Fila[];
-  if (estado === "por_pagar") compras = compras.filter((c) => saldoCompra(c) > 0);
-  const porPagar = compras.filter((c) => ["recibida_parcial", "recibida"].includes(c.estado)).reduce((s, c) => s + Math.max(saldoCompra(c), 0), 0);
-  const enlace = (cambio: Record<string, string>) => {
-    const p = new URLSearchParams({ ...(estado ? { estado } : {}), ...(proveedor ? { proveedor } : {}), ...(q ? { q } : {}), ...cambio });
-    for (const [k, v] of [...p.entries()]) if (!v) p.delete(k);
-    return `/compras${p.size ? `?${p}` : ""}`;
-  };
+  const ver = FILTROS.some((x) => x.valor === f.ver) ? f.ver ?? "" : "";
+  const veGastos = tiene(sesion, "gastos.ver");
+  const [{ data: compras }, { data: gastos }] = await Promise.all([
+    ver === "otras" ? Promise.resolve({ data: [] }) : supabase.from("compras")
+      .select("id, numero, fecha, creado_en, estado, total, proveedores(nombre), pagos_compra(tipo, valor, cuentas_dinero(nombre)), devoluciones_proveedor(valor_total), compra_lineas(cantidad, variantes(clase, productos(nombre), colores(nombre)))")
+      .order("fecha", { ascending: false }).order("creado_en", { ascending: false }).limit(TOPE),
+    ver === "camisetas" || !veGastos ? Promise.resolve({ data: [] }) : supabase.from("gastos")
+      .select("id, numero, fecha, registrado_en, estado, valor, descripcion, beneficiario, proveedores(nombre), metodos_pago(nombre), categorias_gasto(nombre)")
+      .order("fecha", { ascending: false }).order("registrado_en", { ascending: false }).limit(TOPE),
+  ]);
+
+  const deCompras: Renglon[] = ((compras ?? []) as unknown as FilaCompra[]).map((c) => {
+    const debe = ["confirmada", "recibida_parcial", "recibida"].includes(c.estado) ? Math.max(saldoCompra(c), 0) : 0;
+    const cuentas = [...new Set(c.pagos_compra.filter((p) => p.tipo === "pago").map((p) => p.cuentas_dinero?.nombre).filter(Boolean))];
+    const proveedor = c.proveedores?.nombre === PROVEEDOR_SIN_NOMBRE ? null : c.proveedores?.nombre;
+    return {
+      clave: `c${c.id}`, href: `/compras/${c.id}`, camisetas: true, titulo: queSeCompro(c), detalle: [proveedor, cuentas.join(" y "), c.numero].filter(Boolean).join(" · "),
+      valor: Number(c.total), debe, anulada: c.estado === "anulada", aviso: c.estado === "recibida" ? null : ESTADO_COMPRA[c.estado] ?? null, fecha: c.fecha, orden: `${c.fecha}|${c.creado_en}`,
+    };
+  });
+  const deGastos: Renglon[] = ((gastos ?? []) as unknown as FilaGasto[]).map((g) => ({
+    clave: `g${g.id}`, href: `/gastos/${g.id}?de=compras`, camisetas: false, titulo: g.descripcion,
+    detalle: [g.proveedores?.nombre ?? g.beneficiario, g.metodos_pago?.nombre, g.categorias_gasto?.nombre, g.numero].filter(Boolean).join(" · "),
+    valor: Number(g.valor), debe: g.estado === "pendiente" ? Number(g.valor) : 0, anulada: g.estado === "anulado",
+    aviso: g.estado === "anulado" ? { texto: "Anulado", tono: "error" } : null, fecha: g.fecha, orden: `${g.fecha}|${g.registrado_en}`,
+  }));
+  const todos = [...deCompras, ...deGastos].sort((a, b) => b.orden.localeCompare(a.orden)).filter((r) => ver !== "por_pagar" || r.debe > 0);
+  const debes = todos.reduce((s, r) => s + r.debe, 0);
+  const meses = new Map<string, Renglon[]>();
+  for (const r of todos) meses.set(r.fecha.slice(0, 7), [...(meses.get(r.fecha.slice(0, 7)) ?? []), r]);
+  const nombreMes = (m: string) => new Intl.DateTimeFormat("es-CO", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${m}-15T00:00:00Z`));
 
   return (
     <>
-      <Encabezado titulo="Compras" descripcion="Camisetas base, materiales y mercancía: lo que se pide, lo que llega y lo que se paga." acciones={boton} />
-      <div className="mb-3 flex gap-1 overflow-x-auto" role="group" aria-label="Filtrar por estado">
-        {FILTROS.map((x) => (
-          <Link key={x.valor} href={enlace({ estado: x.valor })} aria-current={estado === x.valor ? "true" : undefined}
-                className={cn("whitespace-nowrap rounded-full border px-3 py-1.5 text-sm font-semibold",
-                              estado === x.valor ? "border-morado bg-morado text-white" : "border-borde bg-white text-suave hover:border-morado")}>
-            {x.titulo}
-          </Link>
+      <Encabezado titulo="Compras hechas"
+                  acciones={tiene(sesion, "compras.gestionar") ? (
+                    <Link href="/compras/nueva" className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-morado px-5 font-semibold text-white hover:bg-morado-700">
+                      <ShoppingCart className="size-5" aria-hidden /> Comprar
+                    </Link>
+                  ) : undefined} />
+      <div className="mb-4 flex gap-1 overflow-x-auto" role="group" aria-label="Mostrar">
+        {FILTROS.filter((x) => veGastos || x.valor !== "otras").map((x) => (
+          <Link key={x.valor} href={x.valor ? `/compras?ver=${x.valor}` : "/compras"} aria-current={ver === x.valor ? "true" : undefined}
+                className={cn("inline-flex min-h-10 items-center whitespace-nowrap rounded-full border px-4 text-sm font-semibold",
+                              ver === x.valor ? "border-morado bg-morado text-white" : "border-borde bg-white text-suave hover:border-morado")}>{x.titulo}</Link>
         ))}
       </div>
-      <form className="mb-4 grid gap-2 rounded-2xl border border-borde bg-white p-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
-        {estado && <input type="hidden" name="estado" value={estado} />}
-        <label className="flex flex-col gap-1 text-sm font-semibold">
-          Proveedor
-          <select name="proveedor" defaultValue={proveedor ?? ""} className="min-h-11 rounded-xl border border-borde bg-white px-2 font-normal">
-            <option value="">Todos</option>
-            {(proveedores ?? []).map((p) => <option key={p.id} value={p.id}>{p.nombre}</option>)}
-          </select>
-        </label>
-        <label className="flex flex-col gap-1 text-sm font-semibold">
-          Número
-          <input type="search" name="q" defaultValue={q} placeholder="C-00001" className="min-h-11 rounded-xl border border-borde bg-white px-3 font-normal" />
-        </label>
-        <button type="submit" className="min-h-11 rounded-xl bg-morado px-4 font-semibold text-white">Filtrar</button>
-      </form>
-      {porPagar > 0 && (
-        <Tarjeta className="mb-4 flex flex-wrap items-center gap-2 border-naranja">
-          <span className="text-sm font-semibold text-suave">Por pagar a proveedores (mercancía recibida)</span>
-          <span className="cifra ml-auto font-titulo text-xl font-semibold text-morado">{pesos(porPagar)}</span>
-        </Tarjeta>
+      {debes > 0 && (
+        <p className="cifra mb-4 rounded-2xl bg-amarillo/25 px-4 py-3">Debes <b>{pesos(debes)}</b>{ver !== "por_pagar" && <> · <Link href="/compras?ver=por_pagar" className="font-semibold text-morado underline">ver a quién</Link></>}</p>
       )}
-      {compras.length === 0 ? (
-        <Tarjeta className="text-center text-suave">{estado || proveedor || q ? "No hay compras con esos filtros." : "Aún no hay compras registradas."}</Tarjeta>
+      {todos.length === 0 ? (
+        <Tarjeta className="text-center text-suave">{ver === "por_pagar" ? "No debes nada." : ver ? "No hay compras de estas." : "Todavía no hay compras."}</Tarjeta>
       ) : (
-        <ul className="flex flex-col gap-2">
-          {compras.map((c) => {
-            const e = ESTADO_COMPRA[c.estado];
-            const saldo = saldoCompra(c);
-            return (
-              <li key={c.id}>
-                <Link href={`/compras/${c.id}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl border border-borde bg-white p-4 hover:border-morado">
-                  <span className="font-semibold">{c.numero}</span>
-                  <span className="text-sm text-suave">{fecha(`${c.fecha}T12:00:00`)} · {c.bodegas?.nombre}</span>
-                  <Insignia tono={e?.tono}>{e?.texto ?? c.estado}</Insignia>
-                  <span className="ml-auto cifra text-lg font-semibold text-morado">{pesos(c.total)}</span>
-                  <span className="basis-full text-sm">
-                    {c.proveedores?.nombre}{c.forma_pago ? <span className="text-suave"> · {c.forma_pago}</span> : null}
-                    {c.estado !== "borrador" && c.estado !== "anulada" && saldo > 0 && <b className="cifra text-naranja"> · debe {pesos(saldo)}</b>}
-                    {saldo < 0 && <b className="cifra text-morado"> · a favor {pesos(-saldo)}</b>}
-                  </span>
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
+        <div className="flex flex-col gap-5">
+          {[...meses.entries()].map(([m, lista]) => (
+            <section key={m} aria-label={nombreMes(m)}>
+              <div className="mb-2 flex items-baseline justify-between gap-3 px-1">
+                <h2 className="font-titulo text-lg font-semibold text-morado first-letter:uppercase">{nombreMes(m)}</h2>
+                <span className="cifra font-semibold text-suave">{pesos(lista.filter((r) => !r.anulada).reduce((s, r) => s + r.valor, 0))}</span>
+              </div>
+              <ul className="divide-y divide-borde overflow-hidden rounded-2xl border border-borde bg-white">
+                {lista.map((r) => (
+                  <li key={r.clave}>
+                    <Link href={r.href} className="flex items-start gap-3 px-4 py-3 hover:bg-morado-50">
+                      {r.camisetas ? <Shirt className="mt-0.5 size-5 shrink-0 text-morado" aria-label="Camisetas" /> : <Printer className="mt-0.5 size-5 shrink-0 text-morado" aria-label="Otra compra" />}
+                      <div className={cn("min-w-0 flex-1", r.anulada && "opacity-60")}>
+                        <p className="font-semibold leading-snug">{r.titulo}</p>
+                        <p className="text-sm text-suave">{fecha(`${r.fecha}T12:00:00-05:00`).slice(0, 5)} · {r.detalle}</p>
+                        {(r.debe > 0 || r.aviso) && (
+                          <p className="mt-1 flex flex-wrap gap-1">
+                            {r.aviso && <Insignia tono={r.aviso.tono}>{r.aviso.texto}</Insignia>}
+                            {r.debe > 0 && <Insignia tono="alerta">Debes {pesos(r.debe)}</Insignia>}
+                          </p>
+                        )}
+                      </div>
+                      <span className={cn("cifra shrink-0 text-lg font-semibold text-morado", r.anulada && "text-suave line-through")}>{pesos(r.valor)}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))}
+        </div>
       )}
+      <p className="mt-6 text-center text-sm"><Link href="/compras/lista" className="font-semibold text-morado underline">Buscar por proveedor, número o estado</Link></p>
     </>
   );
 }

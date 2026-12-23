@@ -16,7 +16,10 @@ export async function iniciar(carpeta) {
   const t = {
     p, errores,
     ok: (m) => console.log(`ok · ${m}`),
-    foto: (n) => p.screenshot({ path: `/tmp/${carpeta}/${String(++pasos).padStart(2, "0")}-${n}.png`, fullPage: true }),
+    foto: async (n) => {
+      await new Promise((r) => setTimeout(r, 300)); // que terminen las transiciones de color
+      return p.screenshot({ path: `/tmp/${carpeta}/${String(++pasos).padStart(2, "0")}-${n}.png`, fullPage: true });
+    },
     texto: () => p.evaluate(() => document.body.innerText),
     async falla(m) {
       await t.foto("fallo");
@@ -24,13 +27,18 @@ export async function iniciar(carpeta) {
       await navegador.close(); process.exit(1);
     },
     ir: async (ruta) => { await p.goto(BASE + ruta, { waitUntil: "networkidle0" }); },
+    // Varios textos que deben (o no deben) estar en la página
+    incluye: async (...xs) => { for (const x of xs) await t.esperarTexto(x, 8000); },
+    noIncluye: async (...xs) => {
+      for (const x of xs) await p.waitForFunction((y) => !document.body.innerText.includes(y), { timeout: 5000 }, x).catch(() => t.falla(`no debía decir «${x}»`));
+    },
     async esperarTexto(x, ms = 15000) {
       try { await p.waitForFunction((y) => document.body.innerText.includes(y), { timeout: ms }, x); }
       catch { await t.falla(`no apareció «${x}»`); }
     },
     async llenar(sel, valor) {
       const e = await p.$(sel); if (!e) await t.falla(`no existe ${sel}`);
-      await e.click({ clickCount: 3 }); await p.keyboard.press("Backspace"); if (String(valor) !== "") await e.type(String(valor));
+      await e.click({ count: 3 }); await p.keyboard.press("Backspace"); if (String(valor) !== "") await e.type(String(valor));
     },
     async elegir(sel, textoOpcion) {
       const valor = await p.$eval(sel, (s, x) => [...s.options].find((o) => o.textContent.includes(x))?.value, textoOpcion).catch(() => undefined);
@@ -56,7 +64,8 @@ export async function iniciar(carpeta) {
       await t.clic(x);
       try { await p.waitForFunction((y) => new RegExp(y).test(location.pathname), { timeout: 20000 }, patron); }
       catch { await t.falla(`tras «${x}» no se llegó a ${patron}`); }
-      await p.waitForNetworkIdle({ idleTime: 500 });
+      // Una consulta cancelada al cambiar de página puede quedar contada como abierta: no se espera más de 8 s
+      await p.waitForNetworkIdle({ idleTime: 500, timeout: 8000 }).catch(() => {});
     },
     async ingresar(correo, clave) {
       await p.deleteCookie(...(await p.cookies()));

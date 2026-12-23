@@ -9,7 +9,7 @@ set role authenticated;
 -- Catálogo mínimo
 insert into public.proveedores (nombre) values ('Proveedor de prueba');
 insert into public.tipos_camiseta (nombre) values ('Cuello redondo');
-insert into public.colores (nombre, hex) values ('Blanco', '#FFFFFF');
+insert into public.colores (nombre, hex) values ('Blanco', '#FFFFFF') on conflict (nombre) do nothing;
 insert into public.productos (codigo, nombre, clase) values ('BASE-CR', 'Camiseta base cuello redondo', 'base');
 insert into public.productos (codigo, nombre, clase, unidad_medida) values ('MAT-TR', 'Transfer de estampado', 'material', 'hoja');
 insert into public.productos (codigo, nombre, clase, se_vende) values ('NAV', 'Camiseta Navidad', 'terminado', true);

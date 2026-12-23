@@ -56,6 +56,7 @@ export function pestanasInformes(permisos: string[]) {
   const p = (...c: string[]) => c.some((x) => permisos.includes(x));
   return [
     { ruta: "/informes", titulo: "Ventas", ver: p("informes.ver") },
+    { ruta: "/informes/panel", titulo: "Panel completo", ver: p("informes.ver", "informes.financieros", "informes.inventario") },
     { ruta: "/informes/cuentas", titulo: "Clientes y cuentas", ver: p("informes.ver", "informes.financieros") },
     { ruta: "/informes/resultado", titulo: "Resultado y dinero", ver: p("informes.financieros") },
     { ruta: "/informes/compras-gastos", titulo: "Compras y gastos", ver: p("informes.financieros") },

@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { exigirPermiso } from "@/lib/sesion";
+import { exigirPermiso, tiene } from "@/lib/sesion";
 import { crearClienteServidor } from "@/lib/supabase/server";
 import { mensajeError } from "@/lib/utilidades";
 
@@ -80,4 +80,82 @@ export async function accionTraslado(_: Estado, datos: FormData): Promise<Estado
   if (error) return { error: mensajeError(error) };
   revalidatePath("/inventario", "layout");
   return { exito: accion.data === "enviar" ? "Enviado." : accion.data === "recibir" ? "Recibido en el destino." : "Traslado anulado." };
+}
+
+// ---------------------------------------------------------------------
+// Inventario sencillo: tocar una talla para corregirla y tocar la camiseta para cambiarle
+// el precio o el nombre, o quitarla de la lista
+// ---------------------------------------------------------------------
+export type Respuesta = { error?: string; listo?: string };
+const uuid = z.string().uuid();
+
+function refrescarCamisetas() {
+  revalidatePath("/inventario", "layout");
+  revalidatePath("/productos", "layout");
+  revalidatePath("/ventas/nueva");
+  revalidatePath("/compras/nueva");
+  revalidatePath("/");
+}
+
+const esquemaCorregir = z.object({
+  variante_id: uuid, bodega_id: uuid,
+  hay: z.number({ error: "Escribe cuántas hay." }).int("Las camisetas se cuentan enteras.").nonnegative("Escribe cuántas hay (0 o más).").max(1_000_000),
+  habia: z.number().nonnegative(),
+  motivo: z.enum(["anotacion", "perdida"]),
+});
+
+export async function corregirCantidad(entrada: unknown): Promise<Respuesta> {
+  await exigirPermiso("inventario.ajustar");
+  const r = esquemaCorregir.safeParse(entrada);
+  if (!r.success) return { error: r.error.issues[0]?.message ?? "Revisa la cantidad." };
+  const v = r.data;
+  const supabase = await crearClienteServidor();
+  const { data, error } = await supabase.rpc("corregir_existencia", {
+    p_variante: v.variante_id, p_bodega: v.bodega_id, p_hay: v.hay, p_motivo: v.motivo, p_esperado: v.habia,
+  });
+  refrescarCamisetas();
+  if (error) return { error: mensajeError(error) };
+  return { listo: (data as { pendiente?: boolean } | null)?.pendiente
+    ? "Quedó pendiente: el administrador debe aprobar la corrección." : `Listo: ahora hay ${v.hay}.` };
+}
+
+const esquemaPrecio = z.object({ producto_id: uuid, precio: z.number().nonnegative().max(100_000_000) });
+export async function cambiarPrecio(entrada: unknown): Promise<Respuesta> {
+  await exigirPermiso("precios.gestionar");
+  const r = esquemaPrecio.safeParse(entrada);
+  if (!r.success) return { error: "El precio no es válido." };
+  const supabase = await crearClienteServidor();
+  const { error } = await supabase.from("variantes").update({ precio_venta: r.data.precio })
+    .eq("producto_id", r.data.producto_id).or(`precio_venta.is.null,precio_venta.neq.${r.data.precio}`);
+  if (error) return { error: mensajeError(error) };
+  refrescarCamisetas();
+  return { listo: "Listo: el precio cambió en todas las tallas." };
+}
+
+const esquemaNombre = z.object({ producto_id: uuid, nombre: z.string().trim().min(2, "Escribe el nombre.").max(80, "El nombre es muy largo.") });
+export async function cambiarNombre(entrada: unknown): Promise<Respuesta> {
+  await exigirPermiso("catalogo.gestionar");
+  const r = esquemaNombre.safeParse(entrada);
+  if (!r.success) return { error: r.error.issues[0]?.message ?? "Revisa el nombre." };
+  const supabase = await crearClienteServidor();
+  const { error } = await supabase.from("productos").update({ nombre: r.data.nombre }).eq("id", r.data.producto_id);
+  if (error) return { error: mensajeError(error) };
+  refrescarCamisetas();
+  return { listo: "Listo: el nombre cambió." };
+}
+
+// No se borra: queda inactiva y conserva sus ventas. Si se vuelve a comprar, reaparece.
+export async function quitarCamiseta(entrada: unknown): Promise<Respuesta> {
+  const sesion = await exigirPermiso("catalogo.gestionar");
+  const id = uuid.safeParse(entrada);
+  if (!id.success) return { error: "Esa camiseta no existe." };
+  if (!tiene(sesion, "inventario.ver")) return { error: "No tienes permiso para esta acción." };
+  const supabase = await crearClienteServidor();
+  const { data } = await supabase.from("existencias_detalle").select("cantidad").eq("producto_id", id.data);
+  const quedan = (data ?? []).reduce((s, e) => s + Number(e.cantidad), 0);
+  if (quedan > 0) return { error: `Todavía hay ${quedan}: deja en 0 todas sus tallas antes de quitarla.` };
+  const { error } = await supabase.from("productos").update({ activo: false }).eq("id", id.data);
+  if (error) return { error: mensajeError(error) };
+  refrescarCamisetas();
+  return { listo: "Listo: la quitaste de la lista." };
 }

@@ -2,13 +2,14 @@
 
 import { startTransition, useActionState, useMemo, useState } from "react";
 import {
-  anularVenta, apartarVenta, autorizarDescuentoPuntual, cambiarDescuento, confirmarCotizacion, crearPromocion, entregarVenta,
+  anularVenta, apartarVenta, autorizarDescuentoPuntual, cambiarDescuento, cobrarYEntregar, confirmarCotizacion, crearPromocion, entregarVenta,
   ordenarEstampado, registrarDevolucion, registrarPago, registrarReembolso, type Estado,
 } from "./acciones";
 import { nuevaClave } from "@/lib/ventas";
 import { Aviso } from "@/components/ui/aviso";
 import { Boton } from "@/components/ui/boton";
 import { Campo, Selector } from "@/components/ui/campo";
+import { Opcion } from "@/components/ui/eleccion";
 import { cn, pesos } from "@/lib/utilidades";
 
 export type Metodo = { id: string; nombre: string; tipo: string };
@@ -116,6 +117,32 @@ export function ApartarVenta({ ventaId, volver }: { ventaId: string; volver?: st
 export function OrdenarEstampado({ ventaId }: { ventaId: string }) {
   return <BotonSimple accion={ordenarEstampado} ventaId={ventaId} variante="secundario" texto="Crear orden de estampado"
                       ayuda="Hay productos personalizados sin una orden de estampado activa." />;
+}
+
+// El cliente viene por su pedido: paga lo que falta (si falta) y se lo lleva
+export function CobrarYEntregar({ ventaId, saldo, metodos, cobra, volver }: { ventaId: string; saldo: number; metodos: Metodo[]; cobra: boolean; volver?: string }) {
+  const [estado, accion, enviando] = useActionState<Estado, FormData>(cobrarYEntregar, {});
+  const [metodo, setMetodo] = useState("");
+  if (saldo > 0 && !cobra) return <p className="cifra text-sm">Falta pagar <b>{pesos(saldo)}</b> para poder entregar.</p>;
+  return (
+    <form action={accion} onSubmit={(e) => ponerClaves(e, "clave")} className="flex flex-col gap-3">
+      <input type="hidden" name="venta_id" value={ventaId} />
+      <input type="hidden" name="clave" defaultValue="" />
+      <input type="hidden" name="metodo_pago_id" value={metodo} />
+      {volver && <input type="hidden" name="volver" value={volver} />}
+      {saldo > 0 && (
+        <>
+          <p className="cifra">Falta pagar <b className="text-lg">{pesos(saldo)}</b>. ¿Cómo lo paga?</p>
+          <div className="grid grid-cols-2 gap-2">
+            {[...metodos].sort((a, b) => Number(b.tipo === "efectivo") - Number(a.tipo === "efectivo"))
+              .map((m) => <Opcion key={m.id} activa={metodo === m.id} onClick={() => setMetodo(m.id)}>{m.nombre}</Opcion>)}
+          </div>
+        </>
+      )}
+      <Resultado estado={estado} />
+      <Boton type="submit" cargando={enviando} disabled={saldo > 0 && !metodo} className="min-h-12">{saldo > 0 ? "Cobrar y entregar" : "Entregar"}</Boton>
+    </form>
+  );
 }
 
 export function EntregarVenta({ ventaId, saldo, credito, volver }: { ventaId: string; saldo: number; credito: boolean; volver?: string }) {

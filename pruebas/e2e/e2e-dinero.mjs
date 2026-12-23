@@ -45,6 +45,7 @@ ok("gasto por pagar de $ 20.000, pagado luego por Nequi");
 
 // 3. Anular el gasto pagado devuelve el dinero
 await ir(`/gastos/${gasto1}`);
+await clic("Más opciones", "main");
 await llenar("#motivo-anulacion", "Se registró por error");
 await clic("Anular gasto");
 await esperarTexto("Gasto anulado");

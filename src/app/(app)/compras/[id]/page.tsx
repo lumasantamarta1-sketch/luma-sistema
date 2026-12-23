@@ -4,13 +4,15 @@ import { notFound } from "next/navigation";
 import { FileText } from "lucide-react";
 import { exigirPermiso, tiene } from "@/lib/sesion";
 import { crearClienteServidor } from "@/lib/supabase/server";
-import { detalleVariante } from "@/lib/catalogo";
+import { compararVariantes, detalleVariante } from "@/lib/catalogo";
 import { ESTADO_COMPRA, HECHOS_COMPRA, saldoCompra } from "@/lib/compras";
+import { PROVEEDOR_SIN_NOMBRE } from "@/lib/comprar-datos";
 import { obtenerAdjuntos } from "@/lib/adjuntos";
 import { fecha, pesos } from "@/lib/utilidades";
 import { numero } from "@/lib/inventario";
 import { Aviso } from "@/components/ui/aviso";
 import { SubirAdjunto } from "@/components/app/adjuntos";
+import { Deshacer } from "@/components/app/deshacer";
 import { Encabezado, Insignia, Tarjeta } from "@/components/ui/tarjeta";
 import { AnularCompra, ConfirmarBorrador, DevolverAProveedor, PagarCompra, RecibirCompra } from "../formularios";
 
@@ -20,7 +22,7 @@ type ConNombre = { nombre: string } | null;
 type Linea = {
   id: string; cantidad: number; cantidad_recibida: number; cantidad_devuelta: number; costo_unitario: number; descuento: number;
   impuesto_pct: number; costo_neto_unitario: number | null;
-  variantes: { sku: string; productos: { nombre: string; unidad_medida: string } | null; tallas: ConNombre; colores: ConNombre; tipos_camiseta: ConNombre; disenos: ConNombre } | null;
+  variantes: { sku: string; productos: { nombre: string; unidad_medida: string } | null; tallas: { nombre: string; orden: number } | null; colores: ConNombre; tipos_camiseta: ConNombre; disenos: ConNombre } | null;
 };
 type Compra = {
   id: string; numero: string; fecha: string; estado: string; forma_pago: string | null; observaciones: string | null; bodega_id: string;
@@ -43,7 +45,7 @@ export default async function DetalleCompra({ params, searchParams }: { params: 
     .select(`id, numero, fecha, estado, forma_pago, observaciones, bodega_id, subtotal, descuentos, impuestos, costos_adicionales, total,
       creado_por, creado_en, confirmado_por, confirmado_en, proveedores(nombre, telefono), bodegas(nombre),
       compra_lineas(id, cantidad, cantidad_recibida, cantidad_devuelta, costo_unitario, descuento, impuesto_pct, costo_neto_unitario,
-        variantes(sku, productos(nombre, unidad_medida), tallas(nombre), colores(nombre), tipos_camiseta(nombre), disenos(nombre))),
+        variantes(sku, productos(nombre, unidad_medida), tallas(nombre, orden), colores(nombre), tipos_camiseta(nombre), disenos(nombre))),
       compra_costos_adicionales(concepto, valor),
       pagos_compra(id, tipo, fecha, valor, referencia, cuentas_dinero(nombre)),
       devoluciones_proveedor(id, numero, fecha, motivo, valor_total, devolucion_proveedor_lineas(compra_linea_id, cantidad))`)
@@ -54,10 +56,16 @@ export default async function DetalleCompra({ params, searchParams }: { params: 
   const saldo = saldoCompra(c);
   const pagado = c.pagos_compra.reduce((s, p) => s + (p.tipo === "pago" ? 1 : -1) * Number(p.valor), 0);
   const devuelto = c.devoluciones_proveedor.reduce((s, d) => s + Number(d.valor_total), 0);
-  const lineas = [...c.compra_lineas].sort((a, b) => (a.variantes?.sku ?? "").localeCompare(b.variantes?.sku ?? ""));
+  const lineas = [...c.compra_lineas].sort((a, b) => compararVariantes(a.variantes, b.variantes));
   const nombreLinea = (l: Linea) => `${l.variantes?.productos?.nombre ?? ""}${l.variantes ? ` · ${detalleVariante(l.variantes) || l.variantes.sku}` : ""}`;
   const abierta = c.estado === "confirmada" || c.estado === "recibida_parcial";
   const recibido = lineas.some((l) => Number(l.cantidad_recibida) > 0);
+  const seDeshace = c.estado !== "anulada" && c.estado !== "borrador" && c.devoluciones_proveedor.length === 0
+    && puede("compras.gestionar") && (pagado === 0 || puede("compras.pagar"));
+  const seDevuelve = (c.estado === "recibida" || c.estado === "recibida_parcial") && puede("compras.gestionar")
+    && lineas.some((l) => Number(l.cantidad_recibida) > Number(l.cantidad_devuelta));
+  const seAnula = c.estado !== "anulada" && !seDeshace && !recibido && pagado === 0 && puede("compras.gestionar");
+  const proveedor = c.proveedores?.nombre === PROVEEDOR_SIN_NOMBRE ? "" : c.proveedores?.nombre ?? "";
 
   const [adjuntos, { data: nombres }, { data: cuentasData }, { data: saldosData }] = await Promise.all([
     obtenerAdjuntos(supabase, "compra", id),
@@ -76,7 +84,7 @@ export default async function DetalleCompra({ params, searchParams }: { params: 
   return (
     <>
       <Encabezado titulo={`Compra ${c.numero}`}
-                  descripcion={[c.proveedores?.nombre, `llega a ${c.bodegas?.nombre ?? ""}`, fecha(`${c.fecha}T12:00:00`)].filter(Boolean).join(" · ")}
+                  descripcion={[proveedor, recibido ? c.bodegas?.nombre : `llega a ${c.bodegas?.nombre ?? ""}`, fecha(`${c.fecha}T12:00:00`)].filter(Boolean).join(" · ")}
                   acciones={<>
                     {c.estado === "borrador" && puede("compras.gestionar") && <Link href={`/compras/${id}/editar`} className={enlace}>Editar</Link>}
                     <Link href="/compras" className={enlace}>Volver</Link>
@@ -87,7 +95,7 @@ export default async function DetalleCompra({ params, searchParams }: { params: 
         <div className="flex min-w-0 flex-col gap-4">
           <Tarjeta>
             <div className="mb-3 flex flex-wrap items-center gap-2">
-              <h2 className="min-w-0 flex-1 text-lg font-semibold text-morado">{c.proveedores?.nombre}</h2>
+              <h2 className="min-w-0 flex-1 text-lg font-semibold text-morado">{proveedor || "Lo que compraste"}</h2>
               <Insignia tono={e?.tono}>{e?.texto ?? c.estado}</Insignia>
             </div>
             <ul className="flex flex-col divide-y divide-borde">
@@ -101,9 +109,9 @@ export default async function DetalleCompra({ params, searchParams }: { params: 
                     {l.variantes?.sku} · {numero(l.cantidad)} × {pesos(l.costo_unitario)}
                     {Number(l.descuento) > 0 && ` · descuento ${pesos(l.descuento)}`}
                     {Number(l.impuesto_pct) > 0 && ` · IVA ${Number(l.impuesto_pct)} %`}
-                    {l.costo_neto_unitario !== null && ` · costo final ${pesos(l.costo_neto_unitario)} c/u`}
+                    {l.costo_neto_unitario !== null && Math.abs(Number(l.costo_neto_unitario) - Number(l.costo_unitario)) >= 1 && ` · costo final ${pesos(l.costo_neto_unitario)} c/u`}
                   </p>
-                  {c.estado !== "borrador" && c.estado !== "anulada" && (
+                  {c.estado !== "borrador" && c.estado !== "anulada" && (Number(l.cantidad_recibida) < Number(l.cantidad) || Number(l.cantidad_devuelta) > 0) && (
                     <p className="text-sm">
                       Recibidas <b className="cifra">{numero(l.cantidad_recibida)}</b> de {numero(l.cantidad)}
                       {Number(l.cantidad_devuelta) > 0 && <> · devueltas <b className="cifra">{numero(l.cantidad_devuelta)}</b></>}
@@ -113,7 +121,7 @@ export default async function DetalleCompra({ params, searchParams }: { params: 
               ))}
             </ul>
             <dl className="mt-3 flex flex-col gap-1 border-t border-borde pt-3 text-sm">
-              <div className="flex justify-between"><dt className="text-suave">Subtotal</dt><dd className="cifra">{pesos(c.subtotal)}</dd></div>
+              {Math.abs(Number(c.subtotal) - Number(c.total)) >= 1 && <div className="flex justify-between"><dt className="text-suave">Subtotal</dt><dd className="cifra">{pesos(c.subtotal)}</dd></div>}
               {Number(c.descuentos) > 0 && <div className="flex justify-between"><dt className="text-suave">Descuentos</dt><dd className="cifra">− {pesos(c.descuentos)}</dd></div>}
               {Number(c.impuestos) > 0 && <div className="flex justify-between"><dt className="text-suave">IVA</dt><dd className="cifra">{pesos(c.impuestos)}</dd></div>}
               {c.compra_costos_adicionales.map((a, i) => (
@@ -124,9 +132,11 @@ export default async function DetalleCompra({ params, searchParams }: { params: 
                 <>
                   <div className="flex justify-between"><dt className="text-suave">Pagado</dt><dd className="cifra">{pesos(pagado)}</dd></div>
                   {devuelto > 0 && <div className="flex justify-between"><dt className="text-suave">Devuelto al proveedor</dt><dd className="cifra">− {pesos(devuelto)}</dd></div>}
-                  <div className={`flex justify-between font-semibold ${saldo > 0 ? "text-naranja" : "text-morado"}`}>
-                    <dt>{saldo > 0 ? "Por pagar" : saldo < 0 ? "Saldo a favor de LUMA" : "Saldo"}</dt><dd className="cifra">{pesos(Math.abs(saldo))}</dd>
-                  </div>
+                  {saldo !== 0 && c.estado !== "anulada" && (
+                    <div className={`flex justify-between font-semibold ${saldo > 0 ? "text-naranja" : "text-morado"}`}>
+                      <dt>{saldo > 0 ? "Por pagar" : "Saldo a favor de LUMA"}</dt><dd className="cifra">{pesos(Math.abs(saldo))}</dd>
+                    </div>
+                  )}
                 </>
               )}
             </dl>
@@ -214,21 +224,30 @@ export default async function DetalleCompra({ params, searchParams }: { params: 
               <PagarCompra key={saldo} compraId={c.id} cuentas={cuentas} valor={-saldo} tipo="reembolso" />
             </Tarjeta>
           )}
-          {(c.estado === "recibida" || c.estado === "recibida_parcial") && puede("compras.gestionar")
-            && lineas.some((l) => Number(l.cantidad_recibida) > Number(l.cantidad_devuelta)) && (
-            <Tarjeta>
-              <h2 className="mb-2 text-lg font-semibold text-morado">Devolver al proveedor</h2>
-              <DevolverAProveedor compraId={c.id} lineas={lineas.filter((l) => Number(l.cantidad_recibida) > Number(l.cantidad_devuelta)).map((l) => ({
-                id: l.id, texto: `${nombreLinea(l)} (${l.variantes?.sku ?? ""})`, maximo: Number(l.cantidad_recibida) - Number(l.cantidad_devuelta),
-                costo: Number(l.costo_neto_unitario ?? l.costo_unitario),
-              }))} />
-            </Tarjeta>
+          {seDeshace && (
+            <Deshacer tipo="compra" id={c.id} queda={`${recibido ? "Las camisetas salen del inventario" : "La compra queda anulada"}${pagado > 0 ? " y la plata vuelve a su cuenta" : ""}.`} />
           )}
-          {c.estado !== "anulada" && !recibido && pagado === 0 && puede("compras.gestionar") && (
-            <Tarjeta>
-              <h2 className="mb-2 text-lg font-semibold text-morado">Anular</h2>
-              <AnularCompra compraId={c.id} />
-            </Tarjeta>
+          {(seDevuelve || seAnula) && (
+            <details className="rounded-2xl border border-borde bg-white">
+              <summary className="flex min-h-12 cursor-pointer items-center px-4 font-semibold text-morado">Más opciones</summary>
+              <div className="flex flex-col gap-6 border-t border-borde p-4">
+                {seDevuelve && (
+                  <section>
+                    <h2 className="mb-2 text-lg font-semibold text-morado">Devolver algo al proveedor</h2>
+                    <DevolverAProveedor compraId={c.id} lineas={lineas.filter((l) => Number(l.cantidad_recibida) > Number(l.cantidad_devuelta)).map((l) => ({
+                      id: l.id, texto: `${nombreLinea(l)} (${l.variantes?.sku ?? ""})`, maximo: Number(l.cantidad_recibida) - Number(l.cantidad_devuelta),
+                      costo: Number(l.costo_neto_unitario ?? l.costo_unitario),
+                    }))} />
+                  </section>
+                )}
+                {seAnula && (
+                  <section>
+                    <h2 className="mb-2 text-lg font-semibold text-morado">Anular</h2>
+                    <AnularCompra compraId={c.id} />
+                  </section>
+                )}
+              </div>
+            </details>
           )}
         </div>
       </div>

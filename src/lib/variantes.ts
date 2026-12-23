@@ -3,12 +3,12 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { abreviar } from "@/lib/catalogo";
 import { mensajeError } from "@/lib/utilidades";
 
-// Creación de variantes (tipo × talla × color, y diseño en las estampadas), compartida por
-// la ficha del producto y por «Agregar inventario». El SKU es RAÍZ-TIPO-TALLA-COLOR; si ya
-// está ocupado por otro producto se le agrega un sufijo (-2, -3…).
+// Creación de variantes (talla × color y, si la camiseta los usa, tipo y diseño), compartida por
+// la ficha del producto y por «Comprar». El SKU es RAÍZ-TIPO-TALLA-COLOR; si ya está ocupado
+// por otro producto se le agrega un sufijo (-2, -3…).
 
 type Opcion = { id: string; nombre: string };
-export type Combinacion = { tipo: Opcion; talla: Opcion; color: Opcion };
+export type Combinacion = { tipo: Opcion | null; talla: Opcion; color: Opcion };
 export type ProductoVariantes = { id: string; codigo: string; clase: string; se_vende: boolean };
 
 export const claveCombinacion = (tipo: string | null, talla: string | null, color: string | null, diseno: string | null) =>
@@ -23,15 +23,15 @@ export async function crearVariantesFaltantes(supabase: SupabaseClient, d: {
   if (e1) return { creadas: 0, error: mensajeError(e1) };
   const ya = new Set((existentes ?? []).map((v) => claveCombinacion(v.tipo_id, v.talla_id, v.color_id, v.diseno_id)));
   const raiz = d.producto.clase === "terminado" && d.codigoDiseno ? d.codigoDiseno : d.producto.codigo;
-  const nuevas: { producto_id: string; tipo_id: string; talla_id: string; color_id: string; diseno_id: string | null;
+  const nuevas: { producto_id: string; tipo_id: string | null; talla_id: string; color_id: string; diseno_id: string | null;
     sku: string; precio_venta: number | null; stock_minimo: number }[] = [];
   for (const c of d.combinaciones) {
-    const k = claveCombinacion(c.tipo.id, c.talla.id, c.color.id, d.disenoId);
+    const k = claveCombinacion(c.tipo?.id ?? null, c.talla.id, c.color.id, d.disenoId);
     if (ya.has(k)) continue;
     ya.add(k);
     nuevas.push({
-      producto_id: d.producto.id, tipo_id: c.tipo.id, talla_id: c.talla.id, color_id: c.color.id, diseno_id: d.disenoId,
-      sku: [raiz, abreviar(c.tipo.nombre), c.talla.nombre.toUpperCase(), abreviar(c.color.nombre)].join("-"),
+      producto_id: d.producto.id, tipo_id: c.tipo?.id ?? null, talla_id: c.talla.id, color_id: c.color.id, diseno_id: d.disenoId,
+      sku: [raiz, c.tipo ? abreviar(c.tipo.nombre) : null, c.talla.nombre.toUpperCase(), abreviar(c.color.nombre)].filter(Boolean).join("-"),
       precio_venta: d.producto.se_vende ? d.precio : null,
       stock_minimo: Number.isFinite(d.minimo) && d.minimo > 0 ? d.minimo : 0,
     });

@@ -37,6 +37,18 @@ export function detalleVariante(f: { tallas?: ConNombre; colores?: ConNombre; ti
   return [f.disenos?.nombre, f.tipos_camiseta?.nombre, f.tallas?.nombre, f.colores?.nombre].filter(Boolean).join(" · ");
 }
 
+type ParaOrdenar = {
+  sku?: string; productos?: ConNombre; colores?: ConNombre; tallas?: { nombre: string; orden?: number } | null;
+} | null | undefined;
+
+// Por camiseta, color y talla (S, M, L…), como se leen en el inventario
+export function compararVariantes(a: ParaOrdenar, b: ParaOrdenar) {
+  return (a?.productos?.nombre ?? "").localeCompare(b?.productos?.nombre ?? "", "es")
+    || (a?.colores?.nombre ?? "").localeCompare(b?.colores?.nombre ?? "", "es")
+    || (a?.tallas?.orden ?? 0) - (b?.tallas?.orden ?? 0)
+    || (a?.sku ?? "").localeCompare(b?.sku ?? "");
+}
+
 // Variantes para los selectores de los formularios (respeta RLS: requiere catalogo.ver)
 export async function obtenerVariantes(
   supabase: SupabaseClient,

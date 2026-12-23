@@ -12,7 +12,7 @@ const agregar = async (sku) => {
   if (!hecho) await falla(`no apareció ${sku} en el buscador`);
 };
 const fijar = async (etiqueta, valor) => llenar(`input[aria-label="${etiqueta}"]`, valor);
-const existencias = async (sku) => { await ir(`/inventario?q=${sku}`); return texto(); };
+const existencias = async (sku) => { await ir(`/inventario/detalle?q=${sku}`); return texto(); };
 const BASE = "BASE-CR-CR-M-BLA";
 
 await ingresar("admin@luma.local", "nueva-clave-456");
@@ -26,7 +26,7 @@ await clic("Registrar proveedor"); await esperarTexto("Proveedor «Textiles del 
 ok("proveedor registrado");
 
 // 2. Compra confirmada: 10 camisetas base y 20 transfer, con flete
-await ir("/compras/nueva");
+await ir("/compras/nueva/completa");
 await elegir('select[aria-label="Proveedor"]', "Textiles del Caribe");
 await elegir('select[aria-label="Punto de llegada"]', "Tienda Centro");
 await agregar(BASE);
@@ -66,6 +66,7 @@ ok("pago de $ 100.000 desde la cuenta bancaria");
 await clic("Registrar recepción");
 await esperarTexto("Mercancía recibida");
 await esperarTexto("Recibida");
+await clic("Más opciones", "main");
 await fijar(`Devolver de Camiseta base cuello redondo · Cuello redondo · M · Blanco (${BASE})`, 2);
 await llenar("#motivo-devolucion", "Llegaron manchadas");
 await clic("Registrar devolución");
@@ -85,15 +86,16 @@ await esperarTexto("El pago supera el saldo por pagar");
 ok("no se paga más del saldo");
 
 // 7. Borrador anulado y pedido para quien recibe
-await ir("/compras/nueva");
+await ir("/compras/nueva/completa");
 await elegir('select[aria-label="Proveedor"]', "Textiles del Caribe");
 await agregar("TRANSFER");
 await fijar("Cantidad de TRANSFER", 5); await fijar("Costo unitario de TRANSFER", 3500);
 await clicHacia("Guardar borrador", "^/compras/[0-9a-f-]{36}$");
 await esperarTexto("Compra guardada como borrador");
+await clic("Más opciones", "main");
 await llenar("#motivo-anulacion", "Se pidió por error");
 await clic("Anular compra"); await esperarTexto("Compra anulada");
-await ir("/compras/nueva");
+await ir("/compras/nueva/completa");
 await elegir('select[aria-label="Proveedor"]', "Textiles del Caribe");
 await elegir('select[aria-label="Punto de llegada"]', "Tienda Centro");
 await agregar("TRANSFER");

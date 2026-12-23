@@ -15,7 +15,7 @@ export const TIPOS_MOVIMIENTO: Record<string, string> = {
   traslado_entrada: "Traslado: entra",
   reverso_consumo: "Anulación de estampado",
   reverso_perdida: "Anulación de estampado",
-  reverso_entrada: "Anulación de estampado",
+  reverso_entrada: "Corrección o anulación de una entrada",
 };
 
 export const TIPOS_AJUSTE: Record<string, string> = {

@@ -1,4 +1,4 @@
-// Informes, exportación y panel de inicio. Corre después de e2e-compras.mjs, sobre la misma base.
+// Informes, exportación, panel completo e inicio. Corre después de e2e-compras.mjs, sobre la misma base.
 import { iniciar } from "./ayudas.mjs";
 
 const t = await iniciar("e2e-informes");
@@ -10,17 +10,20 @@ const descargar = (ruta) => p.evaluate(async (r) => {
 
 await ingresar("admin@luma.local", "nueva-clave-456");
 
-// 1. Panel de inicio con filtro de fechas
+// 1. Inicio sencillo y panel completo con filtro de fechas
 await ir("/");
+for (const x of ["Hoy se ha vendido", "Este mes", "Vendiste", "DTF, transporte y otros gastos", "Se están acabando", "por entregar", "Debes"]) await esperarTexto(x);
+await foto("inicio");
+await ir("/informes/panel");
 for (const x of ["Resumen: este mes", "Ventas del periodo", "Gastos del periodo", "Utilidad bruta", "Resultado operativo", "Ventas por día",
                  "Resultado del periodo", "Lo más vendido", "Gastos por categoría", "Últimos 12 meses", "Ventas por mes", "Utilidad por mes",
-                 "Evolución del inventario", "Agotados", "Stock bajo", "Registrar gasto", "Nueva compra"]) await esperarTexto(x);
-await foto("inicio-admin");
-await ir("/?periodo=hoy");
+                 "Evolución del inventario", "Agotados", "Stock bajo"]) await esperarTexto(x);
+await foto("panel-completo");
+await ir("/informes/panel?periodo=hoy");
 await esperarTexto("Resumen: hoy");
-await ir("/?desde=2026-01-01&hasta=2026-01-31");
+await ir("/informes/panel?desde=2026-01-01&hasta=2026-01-31");
 await esperarTexto("Resumen: del 01/01/2026 al 31/01/2026");
-ok("inicio: indicadores, filtro de fechas, ventas por día y por mes, utilidad, gastos por categoría e inventario");
+ok("inicio: el día, el mes y lo que se acaba; panel completo: indicadores, filtro de fechas, ventas por día y por mes, utilidad, gastos por categoría e inventario");
 
 // 2. Informe de ventas
 await ir("/informes?periodo=mes");
@@ -103,8 +106,9 @@ const rRespaldo = await descargar("/configuracion/respaldo");
 if (rRespaldo.estado !== 403) await falla(`la vendedora no debe descargar la copia de seguridad (estado ${rRespaldo.estado})`);
 const r = await descargar("/informes/exportar?tipo=ventas&periodo=mes");
 if (r.estado !== 403) await falla(`la vendedora no debe exportar (estado ${r.estado})`);
+await ir("/informes/panel"); if (!p.url().endsWith("/sin-permiso")) await falla("la vendedora no debe ver el panel completo");
 await ir("/");
-await esperarTexto("Tus ventas de hoy");
+await esperarTexto("Hoy has vendido");
 if ((await texto()).includes("Este mes")) await falla("la vendedora no debe ver el resultado del mes");
 ok("la vendedora no ve informes, auditoría ni copia de seguridad; su inicio muestra solo sus ventas");
 
@@ -115,8 +119,11 @@ if (!p.url().includes("/informes/inventario")) await falla("el encargado debía 
 await esperarTexto("Existencias");
 if ((await texto()).includes("Valor del inventario")) await falla("el encargado no debe ver costos");
 await esperarTexto("Evolución del inventario");
+await ir("/informes/panel");
+if ((await texto()).includes("Ventas por mes")) await falla("el encargado no debe ver ventas en su panel");
 await ir("/");
-if ((await texto()).includes("Ventas por mes")) await falla("el encargado no debe ver ventas en su inicio");
+await esperarTexto("Compras por recibir");
+if (/vendido|Este mes/.test(await texto())) await falla("el encargado no debe ver ventas en su inicio");
 ok("encargado de inventario: ve existencias y su evolución sin valores ni ventas");
 
 await t.terminar();

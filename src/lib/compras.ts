@@ -28,5 +28,6 @@ export function saldoCompra(c: {
   const total = c.estado === "anulada" ? 0 : Number(c.total);
   const devuelto = (c.devoluciones_proveedor ?? []).reduce((s, d) => s + Number(d.valor_total), 0);
   const pagado = (c.pagos_compra ?? []).reduce((s, p) => s + (p.tipo === "pago" ? 1 : -1) * Number(p.valor), 0);
-  return Math.round((total - devuelto - pagado) * 100) / 100;
+  const saldo = Math.round((total - devuelto - pagado) * 100) / 100;
+  return Math.abs(saldo) < 1 ? 0 : saldo; // menos de un peso es redondeo de los costos por unidad
 }

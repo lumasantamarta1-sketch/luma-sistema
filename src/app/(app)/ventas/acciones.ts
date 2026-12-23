@@ -196,6 +196,32 @@ export async function entregarVenta(_: Estado, datos: FormData): Promise<Estado>
   volverCon(datos, venta.data, "entregada");
 }
 
+// Pedido que el cliente viene a recoger: recibe lo que falta por pagar y lo entrega, en un toque
+export async function cobrarYEntregar(_: Estado, datos: FormData): Promise<Estado> {
+  await exigirPermiso("ventas.entregar");
+  const venta = uuid.safeParse(datos.get("venta_id"));
+  if (!venta.success) return { error: "Venta no válida." };
+  const supabase = await crearClienteServidor();
+  const { data } = await supabase.from("ventas").select("estado, total, pagos_venta(tipo, valor), devoluciones_venta(valor_total)").eq("id", venta.data).maybeSingle();
+  if (!data) return { error: "La venta no existe." };
+  const saldo = saldoVenta(data as Parameters<typeof saldoVenta>[0]);
+  if (saldo > 0) {
+    await exigirPermiso("ventas.cobrar");
+    const metodo = uuid.safeParse(datos.get("metodo_pago_id"));
+    const clave = uuid.safeParse(datos.get("clave"));
+    if (!metodo.success) return { error: "Elige cómo paga lo que falta." };
+    if (!clave.success) return { error: "Recarga la página e inténtalo de nuevo." };
+    const { error } = await supabase.rpc("registrar_pago_venta", {
+      p_venta: venta.data, p_metodo: metodo.data, p_valor: saldo, p_referencia: null, p_clave: clave.data, p_tipo: "pago",
+    });
+    if (error) return { error: mensajeError(error) };
+  }
+  const { error } = await supabase.rpc("entregar_venta", { p_venta: venta.data });
+  refrescar(venta.data);
+  if (error) return { error: mensajeError(error) };
+  volverCon(datos, venta.data, "entregada");
+}
+
 export async function anularVenta(_: Estado, datos: FormData): Promise<Estado> {
   await exigirPermiso("ventas.crear", "ventas.anular");
   const venta = uuid.safeParse(datos.get("venta_id"));
@@ -322,7 +348,7 @@ export async function cambiarDescuento(_: Estado, datos: FormData): Promise<Esta
 }
 
 // ---------------------------------------------------------------------
-// Venta rápida: registra, cobra y entrega en un solo paso, sin pasar por cotización.
+// Vender: registra, cobra y entrega en un solo paso, sin pasar por cotización.
 // Usa las mismas funciones de la base de datos; si algo falla, devuelve el id para reintentar.
 // ---------------------------------------------------------------------
 export type VentaHecha = {
@@ -342,9 +368,11 @@ const esquemaRapida = z.object({
   lineas: z.array(z.object({
     variante_id: uuid,
     cantidad: z.number().positive("La cantidad debe ser mayor que cero."),
+    precio: z.number().nonnegative("El precio no puede ser negativo.").max(100_000_000).nullable(), // solo si se cambió en la venta
     descuento_autorizado_id: uuid.nullable(),
     personalizacion: z.string().trim().max(500),
   })).min(1, "Agrega al menos una camiseta."),
+  entregar: z.boolean(), // false: la recoge después
   pago: z.object({
     metodo_pago_id: z.string().uuid("Elige cómo paga el cliente."),
     completo: z.boolean(),
@@ -409,6 +437,7 @@ export async function registrarVentaRapida(entrada: unknown): Promise<ResultadoR
       bodega_id: v.bodega_id, cliente_id: clienteId, observaciones: nota,
       lineas: v.lineas.map((l) => ({
         variante_id: l.variante_id, cantidad: l.cantidad, personalizacion: l.personalizacion || null,
+        ...(l.precio !== null && tiene(sesion, "precios.gestionar") ? { precio_unitario: l.precio } : {}),
         ...(l.descuento_autorizado_id ? { descuento_autorizado_id: l.descuento_autorizado_id } : {}),
       })),
     },
@@ -430,9 +459,10 @@ export async function registrarVentaRapida(entrada: unknown): Promise<ResultadoR
     return { error: mensajeError(errorConfirmar), ventaId };
   }
 
-  // Se entrega en el acto solo si todo está listo y pagado; si quedó saldo, se entrega cuando pague
+  // Se entrega en el acto si se la lleva ya y todo está listo. Debiendo, solo si puede vender a crédito.
   let hecho = await leerVentaHecha(supabase, { id: ventaId });
-  if (hecho && !hecho.entregada && hecho.saldo <= 0 && !hecho.porEstampar && !hecho.faltanUnidades && tiene(sesion, "ventas.entregar")) {
+  if (v.entregar && hecho && !hecho.entregada && !hecho.porEstampar && !hecho.faltanUnidades && tiene(sesion, "ventas.entregar")
+      && (hecho.saldo <= 0 || tiene(sesion, "ventas.credito"))) {
     const { error: errorEntrega } = await supabase.rpc("entregar_venta", { p_venta: ventaId });
     if (!errorEntrega) hecho = await leerVentaHecha(supabase, { id: ventaId });
   }

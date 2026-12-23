@@ -27,7 +27,10 @@ export type DatosFormularioVenta = {
   clientes: ClienteOpcion[];
   descuentos: DescuentoOpcion[];
   metodos: MetodoPago[];
-  permisos: { cambiaPrecio: boolean; descuentoDirecto: boolean; cobra: boolean; creaClientes: boolean; entrega: boolean; credito: boolean };
+  permisos: {
+    cambiaPrecio: boolean; descuentoDirecto: boolean; cobra: boolean; creaClientes: boolean; entrega: boolean; credito: boolean;
+    deshace: boolean; compra: boolean;
+  };
   config: { bajoPedido: boolean; anticipoPct: number };
   inicial: null | {
     ventaId: string; numero: string; bodegaId: string; clienteId: string | null; observaciones: string; lineas: LineaInicial[];
@@ -109,6 +112,8 @@ export async function datosFormularioVenta(supabase: SupabaseClient, sesion: Ses
       creaClientes: tiene(sesion, "clientes.crear", "clientes.gestionar"),
       entrega: tiene(sesion, "ventas.entregar"),
       credito: tiene(sesion, "ventas.credito"),
+      deshace: tiene(sesion, "ventas.anular") && tiene(sesion, "ventas.devolver"),
+      compra: tiene(sesion, "compras.gestionar"),
     },
     config: {
       bajoPedido: Boolean(config.data?.permite_venta_bajo_pedido),

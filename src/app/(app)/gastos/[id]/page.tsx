@@ -10,6 +10,7 @@ import { Aviso } from "@/components/ui/aviso";
 import { Encabezado, Insignia, Tarjeta } from "@/components/ui/tarjeta";
 import { AnularGasto, PagarGasto } from "../formularios";
 import { SubirAdjunto } from "@/components/app/adjuntos";
+import { Deshacer } from "@/components/app/deshacer";
 import { obtenerAdjuntos } from "@/lib/adjuntos";
 
 export const metadata: Metadata = { title: "Gasto" };
@@ -26,9 +27,9 @@ type Gasto = {
 const enlace = "inline-flex min-h-11 items-center rounded-xl border border-borde bg-white px-4 font-semibold text-morado hover:bg-morado-50";
 
 export default async function DetalleGasto({ params, searchParams }: {
-  params: Promise<{ id: string }>; searchParams: Promise<{ hecho?: string }>;
+  params: Promise<{ id: string }>; searchParams: Promise<{ hecho?: string; de?: string }>;
 }) {
-  const [{ id }, { hecho }] = await Promise.all([params, searchParams]);
+  const [{ id }, { hecho, de }] = await Promise.all([params, searchParams]);
   const sesion = await exigirPermiso("gastos.ver");
   const supabase = await crearClienteServidor();
   const { data } = await supabase.from("gastos")
@@ -52,7 +53,7 @@ export default async function DetalleGasto({ params, searchParams }: {
   return (
     <>
       <Encabezado titulo={`Gasto ${g.numero}`} descripcion={`${g.categorias_gasto?.nombre ?? ""} · ${fecha(`${g.fecha}T12:00:00`)}`}
-                  acciones={<Link href="/gastos" className={enlace}>Volver</Link>} />
+                  acciones={<Link href={de === "compras" ? "/compras" : "/gastos"} className={enlace}>Volver</Link>} />
       {hecho && HECHOS_GASTO[hecho] && <div className="mb-4"><Aviso tipo="exito">{HECHOS_GASTO[hecho]}</Aviso></div>}
 
       <div className="grid gap-4 xl:grid-cols-[1fr_400px]">
@@ -110,10 +111,16 @@ export default async function DetalleGasto({ params, searchParams }: {
             </Tarjeta>
           )}
           {g.estado !== "anulado" && tiene(sesion, "gastos.anular") && (
-            <Tarjeta>
-              <h2 className="mb-2 text-lg font-semibold text-morado">Anular</h2>
-              <AnularGasto gastoId={g.id} pagado={g.estado === "pagado"} />
-            </Tarjeta>
+            <>
+              <Deshacer tipo="gasto" id={g.id} queda={`El gasto queda anulado${g.estado === "pagado" ? " y la plata vuelve a su cuenta" : ""}.`} />
+              <details className="rounded-2xl border border-borde bg-white">
+                <summary className="flex min-h-12 cursor-pointer items-center px-4 font-semibold text-morado">Más opciones</summary>
+                <section className="border-t border-borde p-4">
+                  <h2 className="mb-2 text-lg font-semibold text-morado">Anular con un motivo</h2>
+                  <AnularGasto gastoId={g.id} pagado={g.estado === "pagado"} />
+                </section>
+              </details>
+            </>
           )}
         </div>
       </div>

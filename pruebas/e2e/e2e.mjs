@@ -88,12 +88,11 @@ const agregar = async (tabla, valores) => {
   await p.waitForNetworkIdle({ idleTime: 400 });
 };
 await agregar("tipos_camiseta", { nombre: "Cuello redondo" });
-await agregar("colores", { nombre: "Blanco" });
-await agregar("colores", { nombre: "Negro" });
+await agregar("colores", { nombre: "Turquesa" });
 await agregar("disenos", { codigo: "NAV", nombre: "Navidad" });
 await ir("/productos/catalogos");
-for (const t of ["Cuello redondo", "Blanco", "Negro", "NAV · Navidad"]) if (!(await texto()).includes(t)) await falla(`no quedó «${t}» en catálogos`);
-ok("tipo, colores y diseño agregados");
+for (const t of ["Cuello redondo", "Blanco", "Negro", "Turquesa", "NAV · Navidad"]) if (!(await texto()).includes(t)) await falla(`no quedó «${t}» en catálogos`);
+ok("tipo, color y diseño agregados (los colores comunes ya vienen)");
 
 // 5. Productos y variantes
 const crearProducto = async (clase, codigo, nombre, extra) => {
@@ -159,7 +158,7 @@ if (!(await texto()).includes("$ 15.500")) await falla("el costo real de la cami
 await foto("orden-terminada"); ok("estampado: 9 buenas, 1 dañada, costo real $ 15.500 c/u");
 
 // 9. Inventario y kardex
-await ir("/inventario?q=NAV");
+await ir("/inventario/detalle?q=NAV");
 if (!/NAV-CR-M-BLA[\s\S]*Tienda Centro\s*9/.test(await texto())) await falla("debían quedar 9 camisetas Navidad");
 await ir("/inventario/kardex"); await esperarTexto("Dañada al estampar"); await foto("kardex"); ok("existencias y kardex correctos");
 
@@ -172,7 +171,7 @@ await (await p.$("#nuevo-traslado select:not([name])")).select(vNav2);
 await (await p.$("#nuevo-traslado input[type=number]")).type("2");
 await clic("Guardar traslado"); await esperarTexto("Traslado enviado");
 await ir("/inventario/traslados"); await clic("Recibir"); await esperarTexto("Recibido\n");
-await ir("/inventario?q=NAV");
+await ir("/inventario/detalle?q=NAV");
 if (!/Taller\s*2/.test(await texto())) await falla("el taller debía tener 2");
 ok("traslado enviado y recibido");
 

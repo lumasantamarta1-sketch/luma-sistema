@@ -8,6 +8,7 @@ const SECRETO = "secreto-local-de-pruebas-de-luma-0123456789";
 const CLAVE = "clave-prueba-123";
 const REST = "http://127.0.0.1:3001";
 const db = new pg.Pool({ host: "/home/claude/pg", port: 54329, user: "postgres", database: "luma" });
+db.on("error", () => {}); // al recrear la base se cortan las conexiones libres: el simulador sigue vivo
 
 const b64 = (o) => Buffer.from(typeof o === "string" ? o : JSON.stringify(o)).toString("base64url");
 function firmar(claims) {

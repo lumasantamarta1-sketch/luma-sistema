@@ -61,7 +61,7 @@ export default async function PaginaProveedores({ searchParams }: { searchParams
               </p>
               {p.observaciones && <p className="mt-1 text-sm">{p.observaciones}</p>}
               <div className="mt-2 flex flex-wrap gap-3 text-sm">
-                {veCompras && <Link href={`/compras?proveedor=${p.id}`} className="font-semibold text-morado underline">Ver compras</Link>}
+                {veCompras && <Link href={`/compras/lista?proveedor=${p.id}`} className="font-semibold text-morado underline">Ver compras</Link>}
               </div>
               {gestiona && (
                 <details className="mt-2">

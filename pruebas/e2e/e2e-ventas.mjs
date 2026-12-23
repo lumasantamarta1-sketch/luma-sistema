@@ -24,7 +24,7 @@ const esperarTexto = async (t, ms = 15000) => {
 };
 const llenar = async (sel, valor) => {
   const e = await p.$(sel); if (!e) await falla(`no existe ${sel}`);
-  await e.click({ clickCount: 3 }); await p.keyboard.press("Backspace"); await e.type(String(valor));
+  await e.click({ count: 3 }); await p.keyboard.press("Backspace"); await e.type(String(valor));
 };
 const elegir = async (sel, textoOpcion) => {
   const valor = await p.$eval(sel, (s, t) => [...s.options].find((o) => o.textContent.includes(t))?.value, textoOpcion).catch(() => undefined);
@@ -60,7 +60,7 @@ const ingresar = async (correo, clave) => {
   await llenar("input[name=correo]", correo); await llenar("input[name=clave]", clave);
   await clicHacia("Ingresar", "^/(?!ingresar)");
 };
-const existencias = async (sku) => { await ir(`/inventario?q=${sku}`); return texto(); };
+const existencias = async (sku) => { await ir(`/inventario/detalle?q=${sku}`); return texto(); };
 const agregarProducto = async (sku) => {
   await llenar('input[aria-label="Buscar producto"]', sku);
   const hecho = await p.evaluate((s) => {
@@ -70,7 +70,7 @@ const agregarProducto = async (sku) => {
 };
 const cantidad = async (n, linea = 0) => {
   const sel = (await p.$$('input[aria-labelledby^="cant-"]'))[linea]; if (!sel) await falla("no hay línea de producto");
-  await sel.click({ clickCount: 3 }); await p.keyboard.press("Backspace"); await sel.type(String(n));
+  await sel.click({ count: 3 }); await p.keyboard.press("Backspace"); await sel.type(String(n));
 };
 const idVenta = () => p.url().match(/\/ventas\/([0-9a-f-]{36})/)?.[1];
 
@@ -96,7 +96,8 @@ ok(`camiseta personalizada ${skuPer} a $ 60.000`);
 // ---------------------------------------------------------------------
 await ingresar("vendedora@luma.local", "vendedora-456");
 await ir("/");
-if (!(await texto()).includes("Nueva venta")) await falla("el inicio debía ofrecer «Nueva venta»");
+await esperarTexto("Todavía no hay ventas hoy");
+if (!(await p.$('main a[href="/ventas/nueva"]'))) await falla("el inicio debía ofrecer «Vender»");
 await ir("/ventas/nueva/completa");
 await esperarTexto("Con existencias en este punto");
 await agregarProducto("NAV-CR-M-BLA");
@@ -129,7 +130,7 @@ const cotSinStock = idVenta();
 await clic("Confirmar venta");
 await esperarTexto("No hay existencias suficientes de NAV-CR-M-BLA: disponibles 5, pedidas 8.");
 ok("sin existencias: el formulario bloquea y el servidor explica «disponibles 5, pedidas 8»");
-await p.evaluate(() => document.querySelector("#motivo-anulacion")?.focus());
+await clic("Anular cotización", "main");
 await llenar("#motivo-anulacion", "El cliente no esperó");
 await clic("Anular"); await esperarTexto("Venta anulada");
 ok("la vendedora anula su cotización con motivo");
@@ -162,8 +163,9 @@ await clic("Confirmar venta");
 await esperarTexto("Venta confirmada");
 await ir(`/ventas/${cot}`);
 await esperarTexto("Lista para entregar");
-await esperarTexto("Falta un saldo de $ 40.000");
-if ((await texto()).includes("Entregar al cliente")) await falla("sin crédito la vendedora no debía poder entregar con saldo");
+await esperarTexto("Falta pagar $ 40.000");
+if (!(await deshabilitado("Cobrar y entregar"))) await falla("con saldo no se debía poder entregar sin decir cómo paga");
+if (await p.$("main details")) await falla("sin crédito la vendedora no debía ver la entrega con saldo");
 await foto("cotizacion-confirmada");
 ok("cotización con cliente nuevo, editada, confirmada con $ 50.000 por Nequi; sin crédito no entrega");
 
@@ -178,6 +180,7 @@ if (!listaVendedora.includes("Ana Gómez")) await falla("la vendedora debía ver
 await ingresar("admin@luma.local", "nueva-clave-456");
 await ir(`/ventas/${cot}`);
 await esperarTexto("Vendió Vendedora Prueba");
+await clic("Más opciones", "main");
 await casilla("Entregar a crédito");
 await clic("Entregar al cliente");
 await esperarTexto("Venta entregada");
@@ -263,7 +266,8 @@ await ir(`/ventas/${pedido}`);
 await esperarTexto("Estampado");
 if (!(await texto()).match(/Orden E?-?\S*/)) await falla("el pedido debía tener su orden de estampado");
 await ir(`/ventas/${venta1}`);
-await esperarTexto("Devolución del cliente");
+await clic("Más opciones", "main");
+await esperarTexto("El cliente devuelve algo");
 const campoDev = await p.$("fieldset input[type=number]");
 await campoDev.type("1");
 await llenar('input[placeholder="Ej.: talla equivocada"]', "Talla equivocada");
@@ -283,11 +287,14 @@ await foto("comprobante");
 ok("comprobante interno imprimible, aclara que no es factura electrónica");
 
 // Lista del administrador con filtros
-await ir("/ventas?estado=entregadas");
-await esperarTexto("Ana Gómez");
+await ir("/ventas");
+await esperarTexto("Hoy");
+for (const x of ["2 × Camiseta Navidad, Blanco M", "Ana Gómez", "Por entregar"]) await esperarTexto(x);
+await ir("/ventas?estado=anuladas");
+await esperarTexto("Anulada");
 await ir("/ventas?q=Ana");
 const filtrada = await texto();
-if (!filtrada.includes("Ana Gómez") || filtrada.includes("Cliente mostrador")) await falla("la búsqueda por cliente no filtró");
+if (!filtrada.includes("Ana Gómez") || filtrada.includes("V-00001")) await falla("la búsqueda por cliente no filtró");
 await p.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true });
 await ir("/ventas/nueva"); await foto("nueva-venta-movil");
 ok("lista con filtros por estado y cliente; formulario en celular");
